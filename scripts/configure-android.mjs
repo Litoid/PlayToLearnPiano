@@ -117,4 +117,33 @@ fs.writeFileSync(path.join(DRAWABLE_DIR, 'ic_launcher_foreground_pianator.xml'),
 fs.writeFileSync(path.join(ANYDPI_DIR, 'ic_launcher.xml'), ADAPTIVE_XML, 'utf8');
 fs.writeFileSync(path.join(ANYDPI_DIR, 'ic_launcher_round.xml'), ADAPTIVE_XML, 'utf8');
 
+// ===== OPTIONAL RELEASE KEYSTORE SIGNING CONFIG =====
+const APP_GRADLE = path.join(ROOT, 'android', 'app', 'build.gradle');
+if (fs.existsSync(APP_GRADLE)) {
+  let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
+  if (!gradle.includes('pianatorReleaseSigning')) {
+    const signingBlock = `
+    // pianatorReleaseSigning (optional env-driven keystore for signed APK/AAB)
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+    buildTypes {`;
+    gradle = gradle.replace('    buildTypes {', signingBlock);
+    gradle = gradle.replace(
+      '        release {',
+      '        release {\n            if (System.getenv("ANDROID_KEYSTORE_PATH")) { signingConfig signingConfigs.release }'
+    );
+    fs.writeFileSync(APP_GRADLE, gradle, 'utf8');
+    console.log('[ANDROID] Optional release signingConfigs wired in android/app/build.gradle.');
+  }
+}
+
 console.log('[ANDROID] Manifest permissions and G-clef adaptive icon configured.');

@@ -30,6 +30,7 @@ export interface HudCallbacks {
   onClearRecording: () => void;
   onOpenEditor: () => void;
   onOpenProfile: () => void;
+  onToggleStaff: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -93,6 +94,7 @@ export class TopHud {
             <button class="seg-btn active elastic" id="btnZoomMode">Auto</button>
             <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
           </div>
+          <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff Sight-Reading View">${ICONS.staff}</button>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
           <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Upright Piano">${ICONS.tune}</button>
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
@@ -191,6 +193,11 @@ export class TopHud {
     if (btn) btn.innerHTML = muted ? ICONS.volumeOff : ICONS.volume;
   }
 
+  public setStaffActive(active: boolean): void {
+    const btn = this.root.querySelector('#btnStaffToggle');
+    if (btn) btn.classList.toggle('staff-on', active);
+  }
+
   public setProfileSignedIn(signedIn: boolean, displayName?: string): void {
     const btn = this.root.querySelector('#btnProfile') as HTMLElement | null;
     if (!btn) return;
@@ -245,6 +252,7 @@ export class TopHud {
     this.root.querySelector('#btnZoomIn')?.addEventListener('click', () => this.callbacks.onZoomIn());
     this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
     this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());
+    this.root.querySelector('#btnStaffToggle')?.addEventListener('click', () => this.callbacks.onToggleStaff());
     this.root.querySelector('#btnMic')?.addEventListener('click', () => this.callbacks.onToggleMic());
     this.root.querySelector('#btnCalibrate')?.addEventListener('click', () => this.callbacks.onCalibrate());
     this.root.querySelector('#btnMute')?.addEventListener('click', () => this.callbacks.onToggleMute());

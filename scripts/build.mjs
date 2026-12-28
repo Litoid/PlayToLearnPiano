@@ -32,10 +32,12 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
-// Copy static favicon
-const faviconSrc = path.join(ROOT, 'public', 'favicon.svg');
-if (fs.existsSync(faviconSrc)) {
-  fs.copyFileSync(faviconSrc, path.join(DIST, 'favicon.svg'));
+// Copy static PWA assets (favicon, manifest, service worker)
+for (const file of ['favicon.svg', 'manifest.webmanifest', 'sw.js']) {
+  const src = path.join(ROOT, 'public', file);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(DIST, file));
+  }
 }
 
 // Generate production dist/index.html referencing bundled JS and CSS

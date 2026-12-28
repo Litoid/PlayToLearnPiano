@@ -53,8 +53,10 @@ const server = http.createServer((req, res) => {
   }
 
   const ext = path.extname(filePath).toLowerCase();
+  const base = path.basename(filePath);
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheHeader = ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable';
+  const noCache = ext === '.html' || ext === '.webmanifest' || base === 'sw.js';
+  const cacheHeader = noCache ? 'no-cache' : 'public, max-age=31536000, immutable';
   res.writeHead(200, {
     'Content-Type': mime,
     'Cache-Control': cacheHeader,

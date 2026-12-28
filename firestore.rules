@@ -40,8 +40,8 @@ rules_version = '2';
 //
 // Access Matrix:
 //   users/{userId} -> get/delete: owner only (auth.uid == userId); list: denied; create/update: owner only with strict schema validation and immutable uid.
-//   scores/{scoreId} -> get/list/delete: owner only (resource.data.ownerId == auth.uid); create: authenticated with ownerId == auth.uid and strict schema; update: owner only with immutable ownerId/songId and strict schema.
-//   customTracks/{trackId} -> get/list/delete: owner only (resource.data.ownerId == auth.uid); create: authenticated with ownerId == auth.uid and strict schema; update: owner only with immutable ownerId/trackId and strict schema.
+//   scores/{scoreId} -> list: owner only (resource.data.ownerId == auth.uid); get/delete: owner only with UID-prefixed scoreId ({uid}_*); create: authenticated with UID-prefixed scoreId, ownerId == auth.uid, and strict schema; update: owner only with UID-prefixed scoreId, immutable ownerId/songId, and strict schema.
+//   customTracks/{trackId} -> list: owner only (resource.data.ownerId == auth.uid); get/delete: owner only with UID-prefixed trackId ({uid}_*); create: authenticated with UID-prefixed trackId, ownerId == auth.uid, and strict schema; update: owner only with UID-prefixed trackId, immutable ownerId/trackId, and strict schema.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -51,6 +51,14 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasUidPrefix(docId) {
+      return isAuthenticated()
+        && docId is string
+        && docId.size() > request.auth.uid.size() + 1
+        && docId.size() <= 220
+        && docId[0:request.auth.uid.size() + 1] == request.auth.uid + '_';
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -194,22 +202,32 @@ service cloud.firestore {
     }
 
     match /scores/{scoreId} {
-      allow get, list, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get, delete: if isAuthenticated()
+        && hasUidPrefix(scoreId)
+        && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
+        && hasUidPrefix(scoreId)
         && request.resource.data.ownerId == request.auth.uid
         && isValidScoreRecord(request.resource.data);
       allow update: if isAuthenticated()
+        && hasUidPrefix(scoreId)
         && resource.data.ownerId == request.auth.uid
         && areImmutableFieldsUnchanged(['ownerId', 'songId'])
         && isValidScoreRecord(request.resource.data);
     }
 
     match /customTracks/{trackId} {
-      allow get, list, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get, delete: if isAuthenticated()
+        && hasUidPrefix(trackId)
+        && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
+        && hasUidPrefix(trackId)
         && request.resource.data.ownerId == request.auth.uid
         && isValidCustomTrack(request.resource.data);
       allow update: if isAuthenticated()
+        && hasUidPrefix(trackId)
         && resource.data.ownerId == request.auth.uid
         && areImmutableFieldsUnchanged(['ownerId', 'trackId'])
         && isValidCustomTrack(request.resource.data);

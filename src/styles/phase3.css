@@ -1,0 +1,139 @@
+/* made by alienGraphs | Phase 3 Grand Staff ribbon, Smart Coach bar, and A-B loop timeline styles */
+
+/* ===== GRAND STAFF SIGHT-READING RIBBON ===== */
+.staff-ribbon-shell {
+  width: 100%;
+  height: 96px;
+  background: #080c17;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+#grandStaffCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@media (max-height: 440px) {
+  .staff-ribbon-shell {
+    height: 78px;
+  }
+}
+
+.icon-btn.staff-on {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--accent-blue);
+  color: #bae6fd;
+}
+
+/* ===== TIMELINE A-B LOOP HIGHLIGHT ===== */
+.timeline-loop-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(251, 191, 36, 0.26);
+  border-left: 2px solid #fbbf24;
+  border-right: 2px solid #fbbf24;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ===== SMART PRACTICE COACH BAR ===== */
+.coach-bar {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(94vw, 680px);
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(12, 18, 34, 0.94);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+}
+
+.coach-bar.drill-active {
+  border-color: rgba(52, 211, 153, 0.6);
+  padding: 6px 10px;
+}
+
+.coach-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.coach-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coach-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coach-stages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.coach-stage {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted);
+}
+
+.coach-stage.active {
+  background: rgba(251, 191, 36, 0.26);
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1px #fbbf24;
+}
+
+.coach-stage.done {
+  background: rgba(52, 211, 153, 0.24);
+  color: #6ee7b7;
+}
+
+.coach-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pill-btn.amber {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #1c1002;
+  border-color: #fde68a;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.pill-btn.sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
