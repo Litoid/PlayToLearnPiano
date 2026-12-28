@@ -111,21 +111,21 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-main);
   padding: 0;
 }
 .icon-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .icon-btn.sm {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 .icon-btn.primary {
   background: linear-gradient(135deg, #2591f0, #38bdf8);
@@ -146,20 +146,20 @@ body,
 .song-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  max-width: 195px;
-  padding: 0 10px;
-  border-radius: 10px;
+  gap: 5px;
+  height: 30px;
+  max-width: 138px;
+  padding: 0 8px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-main);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12px;
 }
 .song-chip .btn-ic svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--accent-blue);
   display: block;
 }
@@ -173,19 +173,19 @@ body,
   display: inline-flex;
   background: #0a0f1d;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 9px;
   padding: 2px;
-  gap: 2px;
+  gap: 1px;
 }
 .seg-btn {
-  height: 28px;
-  padding: 0 9px;
+  height: 24px;
+  padding: 0 7px;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   font-weight: 700;
-  font-size: 12px;
+  font-size: 11px;
 }
 .seg-btn.active {
   background: var(--bg-elevated);
@@ -204,32 +204,33 @@ body,
 .speed-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 10px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 9px;
   background: #0a0f1d;
   border: 1px solid var(--border-subtle);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
 }
 .speed-pill input[type='range'] {
-  width: 62px;
+  width: 48px;
   accent-color: var(--accent-blue);
 }
 
 .stats-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 8px;
   background: #0a0f1d;
   border: 1px solid var(--border-subtle);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 .stats-pill .sep {
   color: var(--text-muted);

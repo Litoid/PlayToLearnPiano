@@ -1,18 +1,28 @@
 // made by alienGraphs | Automated unit tests for Pianator music theory, DSP, Wait/Flow gameplay, and Free Mode
 import { describe, expect, it } from 'bun:test';
-import { computeMiddleCCentsOffset, detectPolyphonicMidis, detectYinPitch } from '../src/audio/pitchMath';
+import {
+  computeMiddleCCentsOffset,
+  detectPolyphonicMidis,
+  detectSpectralFundamental,
+  detectYinPitch,
+  evaluateCalibrationPitch,
+} from '../src/audio/pitchMath';
 import { PUBLIC_DOMAIN_SONGS, SongCatalog } from '../src/data/songCatalog';
 import { adaptSongNotes, assignAutoFingers } from '../src/engine/difficultyAdapter';
 import { FreeModeRecorder } from '../src/engine/freeRecorder';
 import { PianoGameSession } from '../src/engine/gameSession';
 import {
   buildKeyLayout,
+  computeDynamicWindowRange,
   computeVisibleRange,
+  FULL_PIANO_MAX,
+  FULL_PIANO_MIN,
   getFingerStyle,
   midiToFreq,
   midiToNoteName,
   noteNameToMidi,
 } from '../src/engine/musicTheory';
+import { KeyboardCamera } from '../src/ui/viewportCamera';
 import type { SongNote } from '../src/types/piano';
 
 // ===== HELPERS =====
@@ -203,5 +213,48 @@ describe('FreeModeRecorder', () => {
 
     const autoFingered = assignAutoFingers(track.notes);
     expect(autoFingered.length).toBe(2);
+  });
+});
+
+// ===== RIGHT-HAND SPECTRAL OCTAVE SAFETY, CALIBRATION & 88-KEY DYNAMIC CAMERA =====
+describe('upright piano octave accuracy & dynamic zoom camera', () => {
+  it('detects right-hand high notes without dropping to left-hand lower octaves', () => {
+    const sr = 44100;
+    const fftSize = 8192;
+    const magDb = new Float32Array(fftSize / 2).fill(-100);
+    // Simulate G5 (MIDI 79) + harmonics AND low-end 70Hz upright hammer thud
+    const f0 = midiToFreq(79);
+    for (const h of [1, 2, 3]) {
+      const bin = Math.round((f0 * h * fftSize) / sr);
+      if (bin < magDb.length) magDb[bin] = h === 1 ? -8 : -16;
+    }
+    const thudBin = Math.round((70 * fftSize) / sr);
+    magDb[thudBin] = -5; // Loud hammer thud below 85Hz
+
+    const hit = detectSpectralFundamental(magDb, sr, fftSize, 0);
+    expect(hit?.midi).toBe(79);
+  });
+
+  it('distinguishes Middle C (C4) vs other C octaves during calibration', () => {
+    const c4 = evaluateCalibrationPitch(midiToFreq(60, -12));
+    const c5 = evaluateCalibrationPitch(midiToFreq(72, -12));
+    expect(c4?.isMiddleC).toBe(true);
+    expect(Math.abs((c4?.centsOffset ?? 0) - -12)).toBeLessThan(1.5);
+    expect(c5?.isMiddleC).toBe(false);
+    expect(c5?.isAnyC).toBe(true);
+    expect(c5?.midi).toBe(72);
+  });
+
+  it('supports dynamic phrase camera zoom and full 88-key upright piano view', () => {
+    const song = PUBLIC_DOMAIN_SONGS.find((s) => s.id === 'fur-elise')!;
+    const [wMin, wMax] = computeDynamicWindowRange(song.notes, 0, 5, 16);
+    expect(wMax).toBeGreaterThan(wMin);
+
+    const cam = new KeyboardCamera();
+    expect(cam.getLabel()).toBe('Auto');
+    cam.toggleAutoOrFull();
+    expect(cam.getLabel()).toBe('88');
+    const full = cam.snapToSong(song.notes, 'wait');
+    expect(full).toEqual([FULL_PIANO_MIN, FULL_PIANO_MAX]);
   });
 });

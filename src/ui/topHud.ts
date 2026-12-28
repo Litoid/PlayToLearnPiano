@@ -1,4 +1,4 @@
-// made by alienGraphs | Compact icon-first landscape HUD, Free Mode bar, and portrait orientation guard
+// made by alienGraphs | Compact icon-first landscape HUD, zoom/fullscreen controls, and launch/orientation guards
 import { ICONS, renderMascotSvg } from '../assets/mascot';
 import type {
   CalibrationState,
@@ -18,9 +18,13 @@ export interface HudCallbacks {
   onDifficultyChange: (diff: Difficulty) => void;
   onHandChange: (hand: HandFilter) => void;
   onSpeedChange: (speed: number) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onToggleZoomMode: () => void;
   onToggleMic: () => void;
   onCalibrate: () => void;
   onToggleMute: () => void;
+  onToggleFullscreen: () => void;
   onOpenLegend: () => void;
   onToggleRecord: () => void;
   onClearRecording: () => void;
@@ -42,7 +46,7 @@ export class TopHud {
     this.root.innerHTML = `
       <div class="hud-row">
         <div class="hud-group brand-group">
-          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 32)}</div>
+          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 28)}</div>
           <button class="song-chip elastic" id="btnLibrary" title="Choose Song">
             <span class="btn-ic">${ICONS.library}</span>
             <span class="song-chip-text" id="songTitleLabel">Loading...</span>
@@ -83,21 +87,29 @@ export class TopHud {
         </div>
 
         <div class="hud-group io-group">
-          <div class="stats-pill" id="statsPill">
-            <span id="statScore">0</span>
-            <span class="sep">•</span>
-            <span id="statAcc">100%</span>
-            <span class="sep">•</span>
-            <span id="statStreak">🔥0</span>
+          <div class="seg-control compact" title="Keyboard Zoom (Auto / Full 88 Keys)">
+            <button class="seg-btn elastic" id="btnZoomOut" aria-label="Zoom Out">−</button>
+            <button class="seg-btn active elastic" id="btnZoomMode">Auto</button>
+            <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
           </div>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
-          <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Piano Mic">${ICONS.tune}</button>
+          <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Upright Piano">${ICONS.tune}</button>
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
+          <button class="icon-btn elastic" id="btnFullscreen" title="Fullscreen Mode">${ICONS.fullscreen}</button>
           <button class="icon-btn elastic" id="btnLegend" title="Finger Color Guide">${ICONS.info}</button>
         </div>
       </div>
 
-      <div class="timeline-row" id="timelineSlot"></div>
+      <div class="timeline-row" id="timelineSlotWrap">
+        <div class="timeline-inner" id="timelineSlot"></div>
+        <div class="stats-pill" id="statsPill">
+          <span id="statScore">0</span>
+          <span class="sep">•</span>
+          <span id="statAcc">100%</span>
+          <span class="sep">•</span>
+          <span id="statStreak">🔥0</span>
+        </div>
+      </div>
 
       <div class="status-banner hidden" id="statusBanner">
         <span id="statusBannerText"></span>
@@ -114,7 +126,7 @@ export class TopHud {
 
   public setMascotMood(mood: MascotMood): void {
     const slot = this.root.querySelector('#mascotSlot');
-    if (slot) slot.innerHTML = renderMascotSvg(mood, 32);
+    if (slot) slot.innerHTML = renderMascotSvg(mood, 28);
   }
 
   public setSongTitle(title: string): void {
@@ -131,14 +143,9 @@ export class TopHud {
     this.root.querySelectorAll('#modeControl [data-mode]').forEach((b) => {
       b.classList.toggle('active', (b as HTMLElement).dataset.mode === mode);
     });
-    const practice = this.root.querySelector('#practiceControls');
-    const free = this.root.querySelector('#freeControls');
-    const timeline = this.root.querySelector('#timelineSlot');
-    const stats = this.root.querySelector('#statsPill');
-    practice?.classList.toggle('hidden', mode === 'free');
-    free?.classList.toggle('hidden', mode !== 'free');
-    timeline?.classList.toggle('hidden', mode === 'free');
-    stats?.classList.toggle('hidden', mode === 'free');
+    this.root.querySelector('#practiceControls')?.classList.toggle('hidden', mode === 'free');
+    this.root.querySelector('#freeControls')?.classList.toggle('hidden', mode !== 'free');
+    this.root.querySelector('#timelineSlotWrap')?.classList.toggle('hidden', mode === 'free');
   }
 
   public setDifficulty(diff: Difficulty): void {
@@ -159,6 +166,14 @@ export class TopHud {
     const slider = this.root.querySelector('#speedSlider') as HTMLInputElement | null;
     if (label) label.textContent = `${pct}%`;
     if (slider) slider.value = String(pct);
+  }
+
+  public setZoomLabel(label: string, isAuto: boolean): void {
+    const btn = this.root.querySelector('#btnZoomMode');
+    if (btn) {
+      btn.textContent = label;
+      btn.classList.toggle('active', isAuto);
+    }
   }
 
   public setMicActive(active: boolean): void {
@@ -218,9 +233,13 @@ export class TopHud {
     this.root.querySelector('#btnPlayPause')?.addEventListener('click', () => this.callbacks.onTogglePlay());
     this.root.querySelector('#btnRestart')?.addEventListener('click', () => this.callbacks.onRestart());
     this.root.querySelector('#btnLibrary')?.addEventListener('click', () => this.callbacks.onOpenLibrary());
+    this.root.querySelector('#btnZoomIn')?.addEventListener('click', () => this.callbacks.onZoomIn());
+    this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
+    this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());
     this.root.querySelector('#btnMic')?.addEventListener('click', () => this.callbacks.onToggleMic());
     this.root.querySelector('#btnCalibrate')?.addEventListener('click', () => this.callbacks.onCalibrate());
     this.root.querySelector('#btnMute')?.addEventListener('click', () => this.callbacks.onToggleMute());
+    this.root.querySelector('#btnFullscreen')?.addEventListener('click', () => this.callbacks.onToggleFullscreen());
     this.root.querySelector('#btnLegend')?.addEventListener('click', () => this.callbacks.onOpenLegend());
     this.root.querySelector('#btnRecord')?.addEventListener('click', () => this.callbacks.onToggleRecord());
     this.root.querySelector('#btnClearRec')?.addEventListener('click', () => this.callbacks.onClearRecording());
@@ -251,10 +270,32 @@ export function buildPortraitGuard(onOpenEditor: () => void): HTMLElement {
       ${renderMascotSvg('idle', 68)}
       <div class="guard-icon">${ICONS.rotate}</div>
       <h2>Rotate to Landscape</h2>
-      <p><strong>Pianator: Play To Learn</strong> plays in landscape so piano keys fit comfortably next to your upright piano.</p>
+      <p><strong>Pianator: Play To Learn</strong> plays in fullscreen landscape so piano keys fit comfortably on your piano stand.</p>
       <button class="pill-btn primary elastic" id="guardOpenEditor">${ICONS.edit}<span>Open Score Editor (Portrait OK)</span></button>
     </div>
   `;
   el.querySelector('#guardOpenEditor')?.addEventListener('click', onOpenEditor);
+  return el;
+}
+
+// ===== ONE-TAP LANDSCAPE FULLSCREEN + MIC LAUNCH GATE =====
+export function buildLaunchGate(onEnableMicAndFullscreen: () => void, onTouchOnlyFullscreen: () => void): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'launch-gate';
+  el.innerHTML = `
+    <div class="launch-card">
+      ${renderMascotSvg('happy', 52)}
+      <div class="launch-copy">
+        <h2>Ready to Play on Your Piano?</h2>
+        <p>One tap enters <strong>Fullscreen</strong> (hides browser bar) and turns on your <strong>Piano Mic</strong>.</p>
+      </div>
+      <div class="launch-actions">
+        <button class="pill-btn primary lg elastic" id="gateStartMic">${ICONS.mic}<span>Enable Mic &amp; Fullscreen</span></button>
+        <button class="pill-btn elastic" id="gateTouchOnly">${ICONS.fullscreen}<span>Touch Keys Only</span></button>
+      </div>
+    </div>
+  `;
+  el.querySelector('#gateStartMic')?.addEventListener('click', onEnableMicAndFullscreen);
+  el.querySelector('#gateTouchOnly')?.addEventListener('click', onTouchOnlyFullscreen);
   return el;
 }

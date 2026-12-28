@@ -92,18 +92,39 @@ export interface KeyGeometry {
   label: string;
 }
 
+export const FULL_PIANO_MIN = 21; // A0 (88-key upright piano lowest key)
+export const FULL_PIANO_MAX = 108; // C8 (88-key upright piano highest key)
+
 export function computeVisibleRange(notes: SongNote[], minWhiteKeys = 18): [number, number] {
   if (notes.length === 0) return [48, 84]; // C3 to C6 default
-  let minMidi = 108;
-  let maxMidi = 21;
+  let minMidi = FULL_PIANO_MAX;
+  let maxMidi = FULL_PIANO_MIN;
   for (const n of notes) {
     if (n.midi < minMidi) minMidi = n.midi;
     if (n.midi > maxMidi) maxMidi = n.midi;
   }
-  let start = Math.max(24, minMidi - 3);
-  let end = Math.min(96, maxMidi + 3);
-  while (isBlackKey(start) && start > 24) start--;
-  while (isBlackKey(end) && end < 96) end++;
+  return expandMidiRange(minMidi, maxMidi, minWhiteKeys);
+}
+
+export function computeDynamicWindowRange(
+  notes: SongNote[],
+  playheadSec: number,
+  lookaheadSec = 6.0,
+  minWhiteKeys = 16
+): [number, number] {
+  const windowNotes = notes.filter(
+    (n) => n.startTime + n.duration >= playheadSec - 0.8 && n.startTime <= playheadSec + lookaheadSec
+  );
+  if (windowNotes.length === 0) return computeVisibleRange(notes, minWhiteKeys);
+  return computeVisibleRange(windowNotes, minWhiteKeys);
+}
+
+export function expandMidiRange(minMidi: number, maxMidi: number, minWhiteKeys: number): [number, number] {
+  if (minWhiteKeys >= 52) return [FULL_PIANO_MIN, FULL_PIANO_MAX];
+  let start = Math.max(FULL_PIANO_MIN, minMidi - 3);
+  let end = Math.min(FULL_PIANO_MAX, maxMidi + 3);
+  while (isBlackKey(start) && start > FULL_PIANO_MIN) start--;
+  while (isBlackKey(end) && end < FULL_PIANO_MAX) end++;
 
   const countWhites = (a: number, b: number): number => {
     let c = 0;
@@ -111,14 +132,14 @@ export function computeVisibleRange(notes: SongNote[], minWhiteKeys = 18): [numb
     return c;
   };
 
-  while (countWhites(start, end) < minWhiteKeys && (start > 24 || end < 96)) {
-    if (start > 24) {
+  while (countWhites(start, end) < minWhiteKeys && (start > FULL_PIANO_MIN || end < FULL_PIANO_MAX)) {
+    if (start > FULL_PIANO_MIN) {
       start--;
-      while (isBlackKey(start) && start > 24) start--;
+      while (isBlackKey(start) && start > FULL_PIANO_MIN) start--;
     }
-    if (countWhites(start, end) < minWhiteKeys && end < 96) {
+    if (countWhites(start, end) < minWhiteKeys && end < FULL_PIANO_MAX) {
       end++;
-      while (isBlackKey(end) && end < 96) end++;
+      while (isBlackKey(end) && end < FULL_PIANO_MAX) end++;
     }
   }
   return [start, end];

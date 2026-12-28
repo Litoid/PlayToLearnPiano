@@ -1,10 +1,11 @@
-// made by alienGraphs | 60fps Synthesia-style falling-notes canvas and interactive labeled piano keyboard
+// made by alienGraphs | 60fps Synthesia-style falling-notes canvas with scale-safe multi-touch keyboard
 import {
   buildKeyLayout,
   getFingerStyle,
   midiToShortName,
   type KeyGeometry,
 } from '../engine/musicTheory';
+import { drawPianoKeyboard, traceRoundRect } from './keyboardRenderer';
 import { HitParticleSystem } from './particles';
 import type { ActiveNoteState, PlayMode, SongNote } from '../types/piano';
 
@@ -53,6 +54,9 @@ export class FallingPianoCanvas {
     this.onKeyPress = onKeyPress;
     this.onKeyRelease = onKeyRelease;
     this.bindPointerEvents();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.resize()).observe(this.canvas);
+    }
   }
 
   public resize(): void {
@@ -63,7 +67,7 @@ export class FallingPianoCanvas {
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.keyHeight = Math.max(94, Math.min(156, Math.round(this.height * 0.36)));
+    this.keyHeight = Math.max(92, Math.min(154, Math.round(this.height * 0.36)));
     this.hitLineY = this.height - this.keyHeight;
   }
 
@@ -106,7 +110,15 @@ export class FallingPianoCanvas {
 
     this.drawHitLineMist(ctx, frame.isFrozenWaiting, frame.nowMs);
     this.particles.updateAndDraw(ctx, dtSec);
-    this.drawKeyboard(ctx, frame);
+    drawPianoKeyboard(
+      ctx,
+      this.keys,
+      this.hitLineY,
+      this.keyHeight,
+      frame.noteStates,
+      frame.activeInputMidis,
+      frame.wrongMidis
+    );
   }
 
   private drawBackdrop(ctx: CanvasRenderingContext2D): void {
@@ -120,26 +132,24 @@ export class FallingPianoCanvas {
 
   private drawOctaveGuides(ctx: CanvasRenderingContext2D): void {
     for (const k of this.keys) {
-      if (k.isBlack) continue;
-      if (k.midi % 12 === 0) {
-        const isMiddleC = k.midi === 60;
-        ctx.save();
-        ctx.strokeStyle = isMiddleC ? 'rgba(255, 255, 255, 0.34)' : 'rgba(148, 163, 184, 0.14)';
-        ctx.lineWidth = isMiddleC ? 1.8 : 1;
-        if (isMiddleC) ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        ctx.moveTo(k.x, 0);
-        ctx.lineTo(k.x, this.hitLineY);
-        ctx.stroke();
-        if (isMiddleC) {
-          ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
-          ctx.font = '700 10px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('C4 SPLIT', k.x, 14);
-        }
-        ctx.restore();
+      if (k.isBlack || k.midi % 12 !== 0) continue;
+      const isMiddleC = k.midi === 60;
+      ctx.save();
+      ctx.strokeStyle = isMiddleC ? 'rgba(255, 255, 255, 0.36)' : 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = isMiddleC ? 1.8 : 1;
+      if (isMiddleC) ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(k.x, 0);
+      ctx.lineTo(k.x, this.hitLineY);
+      ctx.stroke();
+      if (isMiddleC) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+        ctx.font = '700 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('C4 SPLIT', k.x, 14);
       }
+      ctx.restore();
     }
   }
 
@@ -156,20 +166,18 @@ export class FallingPianoCanvas {
       const barBottomY = this.hitLineY - timeUntilHit * pxPerSec;
       const barHeight = Math.max(24, item.note.duration * pxPerSec);
       const barTopY = barBottomY - barHeight;
-
       if (barBottomY < -10 || barTopY > this.hitLineY + 12) continue;
 
       const style = getFingerStyle(item.note.hand, item.note.finger);
-      const pad = key.isBlack ? 1 : 2;
+      const pad = key.isBlack ? 1 : 1.5;
       const bx = key.x + pad;
-      const bw = Math.max(10, key.width - pad * 2);
+      const bw = Math.max(8, key.width - pad * 2);
       const clippedTop = Math.max(-6, barTopY);
       const clippedBottom = Math.min(this.hitLineY, barBottomY);
       const drawH = Math.max(14, clippedBottom - clippedTop);
 
       ctx.save();
       if (item.status === 'missed') ctx.globalAlpha = 0.35;
-
       if (item.status === 'waiting') {
         ctx.shadowColor = style.border;
         ctx.shadowBlur = 12 + pulse * 10;
@@ -178,28 +186,24 @@ export class FallingPianoCanvas {
       const barGrad = ctx.createLinearGradient(bx, clippedTop, bx, clippedBottom);
       barGrad.addColorStop(0, style.fillTop);
       barGrad.addColorStop(1, style.fill);
-
-      this.roundRect(ctx, bx, clippedTop, bw, drawH, 7);
+      traceRoundRect(ctx, bx, clippedTop, bw, drawH, 6);
       ctx.fillStyle = barGrad;
       ctx.fill();
-
-      ctx.lineWidth = item.status === 'waiting' ? 2.4 : 1.35;
+      ctx.lineWidth = item.status === 'waiting' ? 2.4 : 1.3;
       ctx.strokeStyle = item.status === 'waiting' ? '#ffffff' : style.border;
       ctx.stroke();
 
-      // Finger number (1-5) + note label inside bar
       const cx = bx + bw * 0.5;
-      if (drawH >= 24 && bw >= 16) {
+      if (drawH >= 22 && bw >= 12) {
         ctx.fillStyle = style.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `900 ${Math.min(15, Math.max(11, Math.floor(bw * 0.55)))}px system-ui, sans-serif`;
-        ctx.fillText(String(item.note.finger), cx, clippedBottom - 12);
-
-        if (drawH >= 42) {
+        ctx.font = `900 ${Math.min(15, Math.max(10, Math.floor(bw * 0.56)))}px system-ui, sans-serif`;
+        ctx.fillText(String(item.note.finger), cx, clippedBottom - 11);
+        if (drawH >= 40 && bw >= 16) {
           ctx.globalAlpha = 0.88;
           ctx.font = `700 ${Math.min(11, Math.max(9, Math.floor(bw * 0.4)))}px system-ui, sans-serif`;
-          ctx.fillText(midiToShortName(item.note.midi), cx, clippedBottom - 27);
+          ctx.fillText(midiToShortName(item.note.midi), cx, clippedBottom - 26);
         }
       }
       ctx.restore();
@@ -221,13 +225,12 @@ export class FallingPianoCanvas {
       const botY = this.hitLineY - endAge * pxPerSec;
       if (botY < 0) continue;
 
-      const hand = tr.midi < 60 ? 'L' : 'R';
-      const style = getFingerStyle(hand, 2);
+      const style = getFingerStyle(tr.midi < 60 ? 'L' : 'R', 2);
       ctx.save();
       ctx.fillStyle = style.fillTop;
       ctx.strokeStyle = style.border;
       ctx.lineWidth = 1.4;
-      this.roundRect(ctx, key.x + 2, Math.max(0, topY), Math.max(8, key.width - 4), Math.max(12, botY - topY), 6);
+      traceRoundRect(ctx, key.x + 1.5, Math.max(0, topY), Math.max(7, key.width - 3), Math.max(12, botY - topY), 6);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -251,101 +254,12 @@ export class FallingPianoCanvas {
     ctx.stroke();
   }
 
-  // ===== INTERACTIVE LABELED PIANO KEYBOARD =====
-  private drawKeyboard(ctx: CanvasRenderingContext2D, frame: CanvasRenderFrame): void {
-    const waitingMap = new Map<number, SongNote>();
-    for (const s of frame.noteStates) {
-      if (s.status === 'waiting') waitingMap.set(s.note.midi, s.note);
-    }
-
-    const whiteKeys = this.keys.filter((k) => !k.isBlack);
-    const blackKeys = this.keys.filter((k) => k.isBlack);
-
-    for (const k of whiteKeys) {
-      this.drawSingleKey(ctx, k, frame.activeInputMidis, frame.wrongMidis, waitingMap.get(k.midi));
-    }
-    for (const k of blackKeys) {
-      this.drawSingleKey(ctx, k, frame.activeInputMidis, frame.wrongMidis, waitingMap.get(k.midi));
-    }
-  }
-
-  private drawSingleKey(
-    ctx: CanvasRenderingContext2D,
-    k: KeyGeometry,
-    activeInput: Set<number>,
-    wrongMidis: Set<number>,
-    waitingNote?: SongNote
-  ): void {
-    const y = this.hitLineY;
-    const h = k.isBlack ? this.keyHeight * 0.62 : this.keyHeight;
-    const isPressed = activeInput.has(k.midi);
-    const isWrong = wrongMidis.has(k.midi);
-
-    ctx.save();
-    let fill = k.isBlack ? '#121622' : '#f8fafc';
-    if (waitingNote) {
-      const style = getFingerStyle(waitingNote.hand, waitingNote.finger);
-      fill = style.fill;
-      ctx.shadowColor = style.glow;
-      ctx.shadowBlur = 12;
-    }
-    if (isPressed) {
-      const style = waitingNote
-        ? getFingerStyle(waitingNote.hand, waitingNote.finger)
-        : getFingerStyle(k.midi < 60 ? 'L' : 'R', 1);
-      fill = style.fillTop;
-      ctx.shadowColor = style.glow;
-      ctx.shadowBlur = 16;
-    }
-    if (isWrong) {
-      fill = '#f59e0b';
-      ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
-      ctx.shadowBlur = 16;
-    }
-
-    this.roundRect(ctx, k.x + 0.5, y, Math.max(4, k.width - 1), h - 1, k.isBlack ? 4 : 5);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = k.isBlack ? '#05070d' : '#94a3b8';
-    ctx.stroke();
-
-    // Crisp note label & waiting finger badge
-    const cx = k.x + k.width * 0.5;
-    if (!k.isBlack) {
-      ctx.fillStyle = isPressed || waitingNote || isWrong ? '#ffffff' : k.midi === 60 ? '#0284c7' : '#0f172a';
-      ctx.font = `800 ${Math.min(14, Math.max(9, Math.floor(k.width * 0.42)))}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(k.midi === 60 ? 'C4' : k.label, cx, y + h - 7);
-    }
-
-    if (waitingNote) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 12px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText(String(waitingNote.finger), cx, y + 6);
-    }
-    ctx.restore();
-  }
-
-  private roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-    const rad = Math.min(r, w * 0.5, h * 0.5);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
-  }
-
   // ===== MULTI-TOUCH & POINTER PIANO INPUT =====
   private hitTestMidi(clientX: number, clientY: number): number | null {
     const rect = this.canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = ((clientX - rect.left) / rect.width) * this.width;
+    const y = ((clientY - rect.top) / rect.height) * this.height;
     if (y < this.hitLineY) return null;
 
     const blackH = this.keyHeight * 0.62;

@@ -1,15 +1,23 @@
-// made by alienGraphs | Built-in phone microphone acoustic upright piano pitch engine
+// made by alienGraphs | Built-in phone microphone acoustic upright piano pitch engine with interactive calibration
+import { midiToNoteName } from '../engine/musicTheory';
 import {
-  computeMiddleCCentsOffset,
   computeRms,
   detectPolyphonicMidis,
+  detectSpectralFundamental,
   detectYinPitch,
+  evaluateCalibrationPitch,
 } from './pitchMath';
-import type { CalibrationState } from '../types/piano';
+import type { CalibrationState, DetectedPitch } from '../types/piano';
 
 // ===== TYPES =====
+export interface MicLiveTelemetry {
+  rms: number;
+  noiseFloorRms: number;
+  heardPitch: DetectedPitch | null;
+}
+
 export interface MicDetectorCallbacks {
-  onNotesChanged: (activeMidis: Set<number>, newlyTriggered: number[], rms: number) => void;
+  onNotesChanged: (activeMidis: Set<number>, newlyTriggered: number[], telemetry: MicLiveTelemetry) => void;
   onCalibrationUpdate: (state: CalibrationState) => void;
   onError: (message: string) => void;
 }
@@ -19,12 +27,13 @@ export class AcousticMicDetector {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private analyser: AnalyserNode | null = null;
-  private timeBuf: Float32Array<ArrayBuffer> = new Float32Array(4096);
+  private timeBuf: Float32Array<ArrayBuffer> = new Float32Array(8192);
   private freqBuf: Float32Array<ArrayBuffer> = new Float32Array(4096);
   private rafId: number | null = null;
   private running = false;
 
-  private noiseFloorRms = 0.015;
+  private noiseFloorRms = 0.014;
+  private sensitivity = 1.0; // 0.6 (less sensitive) to 1.8 (more sensitive)
   private centsOffset = 0;
   private expectedMidis: number[] = [];
   private polyphonicMode = false;
@@ -37,6 +46,7 @@ export class AcousticMicDetector {
   private calStartMs = 0;
   private noiseSamples: number[] = [];
   private c4Samples: number[] = [];
+  private anyCSamples: Array<{ midi: number; cents: number }> = [];
 
   private callbacks: MicDetectorCallbacks;
 
@@ -53,6 +63,27 @@ export class AcousticMicDetector {
     this.polyphonicMode = polyphonic;
   }
 
+  public setSensitivity(val: number): void {
+    this.sensitivity = Math.max(0.5, Math.min(2.0, val));
+  }
+
+  public getSensitivity(): number {
+    return this.sensitivity;
+  }
+
+  public resetCalibration(): void {
+    this.centsOffset = 0;
+    this.noiseFloorRms = 0.014;
+    this.calibrating = false;
+    this.callbacks.onCalibrationUpdate({
+      phase: 'done',
+      noiseFloorRms: this.noiseFloorRms,
+      centsOffset: 0,
+      progress: 1,
+      message: 'Reset to standard A4 = 440Hz.',
+    });
+  }
+
   public getCalibrationValues(): { noiseFloorRms: number; centsOffset: number } {
     return { noiseFloorRms: this.noiseFloorRms, centsOffset: this.centsOffset };
   }
@@ -66,7 +97,6 @@ export class AcousticMicDetector {
     }
 
     try {
-      // Disable speech DSP filters that destroy acoustic piano harmonics and sustain
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
@@ -74,14 +104,15 @@ export class AcousticMicDetector {
           autoGainControl: false,
         },
       });
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
       if (this.ctx.state === 'suspended') await this.ctx.resume();
 
       const source = this.ctx.createMediaStreamSource(this.stream);
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 8192;
-      this.analyser.smoothingTimeConstant = 0.35;
+      this.analyser.smoothingTimeConstant = 0.25;
       source.connect(this.analyser);
 
       this.timeBuf = new Float32Array(new ArrayBuffer(this.analyser.fftSize * 4));
@@ -90,7 +121,7 @@ export class AcousticMicDetector {
       this.loop();
       return true;
     } catch {
-      this.callbacks.onError('Mic permission denied or unavailable. You can still play on-screen keys!');
+      this.callbacks.onError('Mic permission blocked. Allow mic access in browser settings or play on-screen keys.');
       return false;
     }
   }
@@ -112,10 +143,10 @@ export class AcousticMicDetector {
     this.activeMidis.clear();
     this.holdCounts.clear();
     this.releaseCounts.clear();
-    this.callbacks.onNotesChanged(new Set(), [], 0);
+    this.callbacks.onNotesChanged(new Set(), [], { rms: 0, noiseFloorRms: this.noiseFloorRms, heardPitch: null });
   }
 
-  // ===== 3-SECOND UPRIGHT PIANO CALIBRATION =====
+  // ===== INTERACTIVE EVENT-DRIVEN CALIBRATION =====
   public async startCalibration(): Promise<void> {
     if (!this.running) {
       const ok = await this.start();
@@ -125,13 +156,18 @@ export class AcousticMicDetector {
     this.calStartMs = performance.now();
     this.noiseSamples = [];
     this.c4Samples = [];
+    this.anyCSamples = [];
     this.callbacks.onCalibrationUpdate({
       phase: 'noise',
       noiseFloorRms: this.noiseFloorRms,
       centsOffset: this.centsOffset,
       progress: 0,
-      message: 'Keep quiet for 1.5s to measure room floor...',
+      message: 'Step 1/2: Measuring quiet room floor (1.2s)...',
     });
+  }
+
+  public cancelCalibration(): void {
+    this.calibrating = false;
   }
 
   // ===== REAL-TIME ANALYSIS LOOP =====
@@ -142,20 +178,23 @@ export class AcousticMicDetector {
     this.analyser.getFloatFrequencyData(this.freqBuf);
     const rms = computeRms(this.timeBuf);
     const sampleRate = this.ctx.sampleRate;
+    const effectiveFloor = this.noiseFloorRms / this.sensitivity;
+
+    const primaryPitch = this.detectPrimaryPitch(rms, sampleRate, effectiveFloor, this.calibrating ? 0 : this.centsOffset);
 
     if (this.calibrating) {
-      this.stepCalibration(rms, sampleRate);
+      this.stepCalibration(rms, primaryPitch);
+      this.callbacks.onNotesChanged(new Set(), [], { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
       this.rafId = requestAnimationFrame(this.loop);
       return;
     }
 
     const detected = new Set<number>();
-    const mono = detectYinPitch(this.timeBuf, sampleRate, this.noiseFloorRms, this.centsOffset);
-    if (mono && mono.confidence >= 0.72) {
-      detected.add(mono.midi);
+    if (primaryPitch && primaryPitch.confidence >= 0.55) {
+      detected.add(primaryPitch.midi);
     }
 
-    if ((this.polyphonicMode || this.expectedMidis.length > 1) && rms > Math.max(0.015, this.noiseFloorRms * 2.4)) {
+    if ((this.polyphonicMode || this.expectedMidis.length > 1) && rms > Math.max(0.015, effectiveFloor * 2.2)) {
       const poly = detectPolyphonicMidis(
         this.freqBuf,
         sampleRate,
@@ -166,63 +205,116 @@ export class AcousticMicDetector {
       for (const m of poly) detected.add(m);
     }
 
-    this.applyHysteresis(detected, rms);
+    this.applyHysteresis(detected, { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
     this.rafId = requestAnimationFrame(this.loop);
   };
 
-  private stepCalibration(rms: number, sampleRate: number): void {
+  private detectPrimaryPitch(rms: number, sampleRate: number, floor: number, cents: number): DetectedPitch | null {
+    if (!this.analyser || rms < Math.max(0.01, floor * 2.0)) return null;
+
+    // Spectral harmonic-comb is immune to lower-octave subharmonic ghosts on upright pianos!
+    const spec = detectSpectralFundamental(this.freqBuf, sampleRate, this.analyser.fftSize, cents);
+    const yin = detectYinPitch(this.timeBuf, sampleRate, floor, cents);
+
+    if (spec && yin) {
+      // If YIN matches spectral pitch, use YIN's ultra-fine frequency
+      if (spec.midi === yin.midi) return yin;
+      // If YIN dropped an octave below spectral (classic upright subharmonic error), trust spectral!
+      if (spec.midi - yin.midi === 12 || spec.midi - yin.midi === 24) return spec;
+      return spec.confidence >= yin.confidence ? spec : yin;
+    }
+    return spec ?? yin;
+  }
+
+  private stepCalibration(rms: number, heardPitch: DetectedPitch | null): void {
     const elapsed = performance.now() - this.calStartMs;
-    if (elapsed < 1500) {
+    if (elapsed < 1200) {
       this.noiseSamples.push(rms);
       this.callbacks.onCalibrationUpdate({
         phase: 'noise',
         noiseFloorRms: this.noiseFloorRms,
         centsOffset: this.centsOffset,
-        progress: Math.min(0.5, elapsed / 3000),
-        message: 'Listening to room silence... hold still',
+        progress: Math.min(0.4, (elapsed / 1200) * 0.4),
+        message: 'Step 1/2: Hold still — measuring room silence...',
       });
       return;
     }
 
-    if (this.noiseSamples.length > 0 && elapsed < 1600) {
+    if (this.noiseSamples.length > 0) {
       const avg = this.noiseSamples.reduce((a, b) => a + b, 0) / this.noiseSamples.length;
-      this.noiseFloorRms = Math.max(0.006, Math.min(0.08, avg * 1.35));
+      this.noiseFloorRms = Math.max(0.006, Math.min(0.075, avg * 1.3));
+      this.noiseSamples = [];
     }
 
-    if (elapsed < 3400) {
-      const pitch = detectYinPitch(this.timeBuf, sampleRate, this.noiseFloorRms, 0, 0.2);
-      if (pitch && pitch.confidence > 0.78) {
-        const cents = computeMiddleCCentsOffset(pitch.freq);
-        if (cents !== null) this.c4Samples.push(cents);
+    // Step 2: Wait actively for Middle C (C4), up to 12 seconds!
+    const waitElapsed = elapsed - 1200;
+    let statusMsg = 'Step 2/2: Strike Middle C (C4) firmly and hold 1s...';
+
+    if (heardPitch) {
+      const check = evaluateCalibrationPitch(heardPitch.freq);
+      if (check?.isMiddleC) {
+        this.c4Samples.push(check.centsOffset);
+        statusMsg = `Hearing Middle C (C4) — locking tuning (${this.c4Samples.length}/4)...`;
+      } else if (check?.isAnyC) {
+        this.anyCSamples.push({ midi: check.midi, cents: check.centsOffset });
+        const dir = check.midi > 60 ? 'lower (left)' : 'higher (right)';
+        statusMsg = `Heard ${midiToNoteName(check.midi)}! Try one octave ${dir} for C4 (or hold to calibrate anyway).`;
+      } else {
+        statusMsg = `Heard ${midiToNoteName(heardPitch.midi)} (${Math.round(heardPitch.freq)} Hz) — strike Middle C (C4)`;
       }
-      this.callbacks.onCalibrationUpdate({
-        phase: 'middle_c',
-        noiseFloorRms: this.noiseFloorRms,
-        centsOffset: this.centsOffset,
-        progress: Math.min(1, elapsed / 3400),
-        message: 'Now strike Middle C (C4) firmly on your piano!',
-      });
-      return;
     }
 
-    if (this.c4Samples.length > 0) {
+    if (this.c4Samples.length >= 4) {
       const sorted = [...this.c4Samples].sort((a, b) => a - b);
       this.centsOffset = sorted[Math.floor(sorted.length / 2)];
+      this.calibrating = false;
+      this.callbacks.onCalibrationUpdate({
+        phase: 'done',
+        noiseFloorRms: this.noiseFloorRms,
+        centsOffset: this.centsOffset,
+        progress: 1,
+        message: `Middle C (C4) locked! Piano offset: ${this.centsOffset >= 0 ? '+' : ''}${this.centsOffset} cents.`,
+      });
+      return;
     }
-    this.calibrating = false;
+
+    if (this.anyCSamples.length >= 8) {
+      const sorted = this.anyCSamples.map((s) => s.cents).sort((a, b) => a - b);
+      const lastOctave = midiToNoteName(this.anyCSamples[this.anyCSamples.length - 1].midi);
+      this.centsOffset = sorted[Math.floor(sorted.length / 2)];
+      this.calibrating = false;
+      this.callbacks.onCalibrationUpdate({
+        phase: 'done',
+        noiseFloorRms: this.noiseFloorRms,
+        centsOffset: this.centsOffset,
+        progress: 1,
+        message: `Calibrated via ${lastOctave}! Offset: ${this.centsOffset >= 0 ? '+' : ''}${this.centsOffset} cents.`,
+      });
+      return;
+    }
+
+    if (waitElapsed > 12000) {
+      this.calibrating = false;
+      this.callbacks.onCalibrationUpdate({
+        phase: 'done',
+        noiseFloorRms: this.noiseFloorRms,
+        centsOffset: this.centsOffset,
+        progress: 1,
+        message: 'Room noise calibrated (no C4 heard — kept standard 440Hz).',
+      });
+      return;
+    }
+
     this.callbacks.onCalibrationUpdate({
-      phase: 'done',
+      phase: 'middle_c',
       noiseFloorRms: this.noiseFloorRms,
       centsOffset: this.centsOffset,
-      progress: 1,
-      message:
-        this.c4Samples.length > 0
-          ? `Calibrated! Offset ${this.centsOffset >= 0 ? '+' : ''}${this.centsOffset} cents`
-          : 'Room noise calibrated (using standard A4=440Hz)',
+      progress: 0.4 + Math.min(0.58, (this.c4Samples.length / 4) * 0.58),
+      message: statusMsg,
     });
   }
 
-  private applyHysteresis(detected: Set<number>, rms: number): void {
+  private applyHysteresis(detected: Set<number>, telemetry: MicLiveTelemetry): void {
     const newlyTriggered: number[] = [];
     const requiredFrames = 2;
     const releaseFrames = 5;
@@ -250,6 +342,6 @@ export class AcousticMicDetector {
       }
     }
 
-    this.callbacks.onNotesChanged(new Set(this.activeMidis), newlyTriggered, rms);
+    this.callbacks.onNotesChanged(new Set(this.activeMidis), newlyTriggered, telemetry);
   }
 }
