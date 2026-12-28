@@ -1,12 +1,22 @@
 {
   "name": "pianator-play-to-learn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:apk": "bash scripts/build-apk.sh",
     "test": "bun test",
     "audit": "node scripts/audit.mjs",
     "start": "node server.js"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^7.0.0",
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/screen-orientation": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/cli": "^7.2.0"
   }
 }

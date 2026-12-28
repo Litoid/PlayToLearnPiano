@@ -29,6 +29,7 @@ export interface HudCallbacks {
   onToggleRecord: () => void;
   onClearRecording: () => void;
   onOpenEditor: () => void;
+  onOpenProfile: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -97,6 +98,7 @@ export class TopHud {
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
           <button class="icon-btn elastic" id="btnFullscreen" title="Fullscreen Mode">${ICONS.fullscreen}</button>
           <button class="icon-btn elastic" id="btnLegend" title="Finger Color Guide">${ICONS.info}</button>
+          <button class="icon-btn elastic" id="btnProfile" title="Profile & Cloud Sync">${ICONS.user}</button>
         </div>
       </div>
 
@@ -189,6 +191,13 @@ export class TopHud {
     if (btn) btn.innerHTML = muted ? ICONS.volumeOff : ICONS.volume;
   }
 
+  public setProfileSignedIn(signedIn: boolean, displayName?: string): void {
+    const btn = this.root.querySelector('#btnProfile') as HTMLElement | null;
+    if (!btn) return;
+    btn.classList.toggle('signed-in', signedIn);
+    btn.title = signedIn && displayName ? `${displayName} (Cloud Synced)` : 'Profile & Cloud Sync';
+  }
+
   public setFreeRecordingState(recording: boolean, count: number): void {
     const btn = this.root.querySelector('#btnRecord');
     const lbl = this.root.querySelector('#recLabel');
@@ -241,6 +250,7 @@ export class TopHud {
     this.root.querySelector('#btnMute')?.addEventListener('click', () => this.callbacks.onToggleMute());
     this.root.querySelector('#btnFullscreen')?.addEventListener('click', () => this.callbacks.onToggleFullscreen());
     this.root.querySelector('#btnLegend')?.addEventListener('click', () => this.callbacks.onOpenLegend());
+    this.root.querySelector('#btnProfile')?.addEventListener('click', () => this.callbacks.onOpenProfile());
     this.root.querySelector('#btnRecord')?.addEventListener('click', () => this.callbacks.onToggleRecord());
     this.root.querySelector('#btnClearRec')?.addEventListener('click', () => this.callbacks.onClearRecording());
     this.root.querySelector('#btnOpenEditor')?.addEventListener('click', () => this.callbacks.onOpenEditor());

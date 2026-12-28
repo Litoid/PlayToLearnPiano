@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated pianist profile, aggregate practice stats, and upright piano mic calibration settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "totalSessions": { "type": "integer", "minimum": 0 },
+        "bestStreak": { "type": "integer", "minimum": 0 },
+        "totalHits": { "type": "integer", "minimum": 0 },
+        "avgAccuracy": { "type": "number", "minimum": 0, "maximum": 100 },
+        "calibrationCentsOffset": { "type": "number", "minimum": -100, "maximum": 100 },
+        "calibrationSensitivity": { "type": "number", "minimum": 0.5, "maximum": 2.0 },
+        "calibrationNoiseFloor": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "totalSessions",
+        "bestStreak",
+        "totalHits",
+        "avgAccuracy",
+        "calibrationCentsOffset",
+        "calibrationSensitivity",
+        "calibrationNoiseFloor",
+        "updatedAt"
+      ]
+    },
+    "SongScoreRecord": {
+      "title": "Song Score Record",
+      "description": "Per-user high score, streak, and recent accuracy history for a specific song.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "songId": { "type": "string", "maxLength": 120 },
+        "songTitle": { "type": "string", "maxLength": 140 },
+        "bestScore": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "bestAccuracy": { "type": "number", "minimum": 0, "maximum": 100 },
+        "bestStreak": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "playCount": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "lastDifficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "lastAccuracy": { "type": "number", "minimum": 0, "maximum": 100 },
+        "historyJson": { "type": "string", "maxLength": 8000 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "songId",
+        "songTitle",
+        "bestScore",
+        "bestAccuracy",
+        "bestStreak",
+        "playCount",
+        "lastDifficulty",
+        "lastAccuracy",
+        "historyJson",
+        "updatedAt"
+      ]
+    },
+    "CustomTrack": {
+      "title": "Custom Track",
+      "description": "User-saved Free Mode recording, Score Editor composition, or imported MIDI/MusicXML track.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "trackId": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 140 },
+        "composer": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Classical", "Folk", "Drills", "My Recordings"] },
+        "bpm": { "type": "number", "minimum": 20, "maximum": 300 },
+        "keySignature": { "type": "string", "maxLength": 32 },
+        "sectionsJson": { "type": "string", "maxLength": 4000 },
+        "notesJson": { "type": "string", "maxLength": 400000 },
+        "noteCount": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "trackId",
+        "title",
+        "composer",
+        "category",
+        "bpm",
+        "keySignature",
+        "sectionsJson",
+        "notesJson",
+        "noteCount",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private profile, aggregate practice stats, and upright piano calibration per user."
+    },
+    "/scores/{scoreId}": {
+      "schema": "SongScoreRecord",
+      "description": "Per-user song high scores, streaks, and recent accuracy history."
+    },
+    "/customTracks/{trackId}": {
+      "schema": "CustomTrack",
+      "description": "Per-user saved Free Mode recordings, Score Editor tracks, and imported MIDI/MusicXML pieces."
+    }
+  }
+}

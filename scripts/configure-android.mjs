@@ -1,0 +1,120 @@
+// made by alienGraphs | Injects AndroidManifest mic/wake permissions and custom G-clef adaptive app icon
+import fs from 'node:fs';
+import path from 'node:path';
+
+// ===== PATHS =====
+const ROOT = process.cwd();
+const ANDROID_MAIN = path.join(ROOT, 'android', 'app', 'src', 'main');
+const MANIFEST_PATH = path.join(ANDROID_MAIN, 'AndroidManifest.xml');
+const RES_DIR = path.join(ANDROID_MAIN, 'res');
+
+// ===== ENSURE ANDROID PROJECT EXISTS =====
+if (!fs.existsSync(MANIFEST_PATH)) {
+  console.error('[ANDROID] android/app/src/main/AndroidManifest.xml not found. Run `npx cap add android` first.');
+  process.exit(1);
+}
+
+// ===== PATCH ANDROID MANIFEST PERMISSIONS & LANDSCAPE DEFAULT =====
+const REQUIRED_PERMISSIONS = [
+  'android.permission.INTERNET',
+  'android.permission.RECORD_AUDIO',
+  'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.WAKE_LOCK',
+];
+
+let manifest = fs.readFileSync(MANIFEST_PATH, 'utf8');
+for (const perm of REQUIRED_PERMISSIONS) {
+  if (!manifest.includes(perm)) {
+    manifest = manifest.replace(
+      '<application',
+      `    <uses-permission android:name="${perm}" />\n\n    <application`
+    );
+  }
+}
+
+if (!manifest.includes('android.hardware.microphone')) {
+  manifest = manifest.replace(
+    '<application',
+    `    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n\n    <application`
+  );
+}
+
+if (!manifest.includes('android:screenOrientation')) {
+  manifest = manifest.replace(
+    'android:launchMode="singleTask"',
+    'android:launchMode="singleTask"\n            android:screenOrientation="sensorLandscape"'
+  );
+}
+
+fs.writeFileSync(MANIFEST_PATH, manifest, 'utf8');
+
+// ===== CUSTOM G-CLEF MASCOT ADAPTIVE ICON (VECTOR DRAWABLES) =====
+const DRAWABLE_DIR = path.join(RES_DIR, 'drawable');
+const ANYDPI_DIR = path.join(RES_DIR, 'mipmap-anydpi-v26');
+fs.mkdirSync(DRAWABLE_DIR, { recursive: true });
+fs.mkdirSync(ANYDPI_DIR, { recursive: true });
+
+const BG_VECTOR = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0B1120"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#172554"
+        android:pathData="M54,10 A44,44 0 1,1 53.99,10 Z" />
+</vector>
+`;
+
+const FG_VECTOR = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <path
+        android:pathData="M71,22 C82,22 86,33 79,43 C72,53 51,60 47,73 C43,86 53,98 69,98 C84,98 92,88 90,76 C88,65 78,59 67,61 C56,63 51,71 55,79 C58,85 67,88 74,84"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M71,22 L59,102 C57,110 49,112 45,107 C42,103 45,98 50,99"
+        android:strokeColor="#FF4D5A"
+        android:strokeWidth="8"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#0D1324"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3"
+        android:pathData="M68,62 A16,16 0 1,1 67.99,62 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61,72 A4,4 0 1,1 60.99,72 Z M75,72 A4,4 0 1,1 74.99,72 Z" />
+    <path
+        android:fillColor="#0B0E17"
+        android:pathData="M62,74 A2,2 0 1,1 61.99,74 Z M76,74 A2,2 0 1,1 75.99,74 Z" />
+    <path
+        android:pathData="M62,81 Q68,87 74,81"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+</vector>
+`;
+
+const ADAPTIVE_XML = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background_pianator" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground_pianator" />
+</adaptive-icon>
+`;
+
+fs.writeFileSync(path.join(DRAWABLE_DIR, 'ic_launcher_background_pianator.xml'), BG_VECTOR, 'utf8');
+fs.writeFileSync(path.join(DRAWABLE_DIR, 'ic_launcher_foreground_pianator.xml'), FG_VECTOR, 'utf8');
+fs.writeFileSync(path.join(ANYDPI_DIR, 'ic_launcher.xml'), ADAPTIVE_XML, 'utf8');
+fs.writeFileSync(path.join(ANYDPI_DIR, 'ic_launcher_round.xml'), ADAPTIVE_XML, 'utf8');
+
+console.log('[ANDROID] Manifest permissions and G-clef adaptive icon configured.');

@@ -1,4 +1,4 @@
-// made by alienGraphs | Zero-dependency production bundler using Bun for TypeScript and CSS
+// made by alienGraphs | Production bundler using Bun for TypeScript and CSS with Firebase ESM externals
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +22,12 @@ execFileSync(
     '--target',
     'browser',
     '--minify',
+    '--external',
+    'firebase/app',
+    '--external',
+    'firebase/auth',
+    '--external',
+    'firebase/firestore',
   ],
   { stdio: 'inherit' }
 );

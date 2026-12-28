@@ -1,6 +1,7 @@
 # made by alienGraphs | Git ignore rules for Pianator
 node_modules/
 dist/
+android/
 .env
 .env.*
 coverage/

@@ -1,9 +1,10 @@
 # made by alienGraphs | Cloud Run deployment ignore rules
 .git/
+android/
 .env
 .env.*
 .next/cache/
-node_modules/.cache/
+node_modules/
 .cache/
 .turbo/
 coverage/

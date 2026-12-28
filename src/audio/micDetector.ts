@@ -84,8 +84,16 @@ export class AcousticMicDetector {
     });
   }
 
-  public getCalibrationValues(): { noiseFloorRms: number; centsOffset: number } {
-    return { noiseFloorRms: this.noiseFloorRms, centsOffset: this.centsOffset };
+  public getCalibrationValues(): { noiseFloorRms: number; centsOffset: number; sensitivity: number } {
+    return { noiseFloorRms: this.noiseFloorRms, centsOffset: this.centsOffset, sensitivity: this.sensitivity };
+  }
+
+  public applyCalibration(cal: { centsOffset: number; sensitivity: number; noiseFloorRms: number }): void {
+    this.centsOffset = Math.max(-100, Math.min(100, cal.centsOffset));
+    this.sensitivity = Math.max(0.5, Math.min(2.0, cal.sensitivity));
+    if (cal.noiseFloorRms > 0 && cal.noiseFloorRms <= 0.5) {
+      this.noiseFloorRms = cal.noiseFloorRms;
+    }
   }
 
   // ===== LIFECYCLE =====

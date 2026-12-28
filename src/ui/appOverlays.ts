@@ -5,6 +5,7 @@ import type { FreeModeRecorder } from '../engine/freeRecorder';
 import type { SongTrack } from '../types/piano';
 import { CalibrationModal } from './calibrationModal';
 import { FingerLegendModal } from './fingerLegendModal';
+import { ProfileModal } from './profileModal';
 import { ScoreEditorView } from './scoreEditor';
 import { SongLibraryModal } from './songLibraryModal';
 import { buildLaunchGate, buildPortraitGuard } from './topHud';
@@ -14,6 +15,7 @@ export interface AppOverlays {
   libraryModal: SongLibraryModal;
   legendModal: FingerLegendModal;
   calibrationModal: CalibrationModal;
+  profileModal: ProfileModal;
   editorView: ScoreEditorView;
   launchGate: HTMLElement;
   portraitGuard: HTMLElement;
@@ -29,6 +31,7 @@ export function mountAppOverlays(
     onSelectSong: (song: SongTrack) => void;
     onEditCustom: (song: SongTrack) => void;
     onDeleteCustom: (id: string) => void;
+    onImportTrack: (song: SongTrack) => void;
     onStartCal: () => void;
     onResetCal: () => void;
     onSensitivity: (v: number) => void;
@@ -37,12 +40,16 @@ export function mountAppOverlays(
     onEditorSaveAndPlay: (track: SongTrack) => void;
     onLaunchGate: (enableMic: boolean) => void;
     onPortraitOpenEditor: () => void;
+    onProfileSignIn: () => Promise<void>;
+    onProfileSignOut: () => Promise<void>;
+    onProfileSyncCalibration: () => Promise<void>;
   }
 ): AppOverlays {
   const libraryModal = new SongLibraryModal(root, deps.catalog, {
     onSelect: deps.onSelectSong,
     onEditCustom: deps.onEditCustom,
     onDeleteCustom: deps.onDeleteCustom,
+    onImportTrack: deps.onImportTrack,
   });
 
   const legendModal = new FingerLegendModal(root);
@@ -52,6 +59,12 @@ export function mountAppOverlays(
     onResetCal: deps.onResetCal,
     onSensitivity: deps.onSensitivity,
     onClose: deps.onCloseCal,
+  });
+
+  const profileModal = new ProfileModal(root, {
+    onSignIn: deps.onProfileSignIn,
+    onSignOut: deps.onProfileSignOut,
+    onSyncCalibration: deps.onProfileSyncCalibration,
   });
 
   const editorView = new ScoreEditorView(editorShell, deps.recorder, deps.synth, {
@@ -70,6 +83,7 @@ export function mountAppOverlays(
     libraryModal,
     legendModal,
     calibrationModal,
+    profileModal,
     editorView,
     launchGate,
     portraitGuard,
