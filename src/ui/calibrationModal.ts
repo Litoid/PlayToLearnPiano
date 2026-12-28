@@ -95,6 +95,14 @@ export class CalibrationModal {
     this.onClose();
   }
 
+  public setSensitivityValue(val: number): void {
+    const pct = Math.max(50, Math.min(200, Math.round(val * 100)));
+    const slider = this.overlay.querySelector('#calSensSlider') as HTMLInputElement | null;
+    const sensVal = this.overlay.querySelector('#calSensVal');
+    if (slider) slider.value = String(pct);
+    if (sensVal) sensVal.textContent = `${pct}%`;
+  }
+
   public updateCalibration(state: CalibrationState): void {
     const status = this.overlay.querySelector('#calStatusText');
     const fill = this.overlay.querySelector('#calProgFill') as HTMLElement | null;

@@ -6,6 +6,7 @@ import {
   FULL_PIANO_MAX,
   FULL_PIANO_MIN,
 } from '../engine/musicTheory';
+import { lockPlayLandscape } from '../native/capacitorBridge';
 import type { PlayMode, SongNote } from '../types/piano';
 
 // ===== ZOOM PRESETS (WHITE KEY COUNTS) =====
@@ -20,12 +21,7 @@ export async function enterFullscreenLandscape(): Promise<void> {
   } catch {
     // Some mobile browsers (e.g. iOS Safari) do not support Element.requestFullscreen
   }
-  try {
-    const orient = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-    if (orient?.lock) await orient.lock('landscape');
-  } catch {
-    // Ignore when orientation lock is unsupported or requires PWA install
-  }
+  await lockPlayLandscape();
 }
 
 export async function toggleFullscreenLandscape(): Promise<void> {

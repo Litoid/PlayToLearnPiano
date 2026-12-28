@@ -1,0 +1,222 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection users (ID: {userId} == auth.uid) ->
+//     uid: string (required, immutable, <= 128),
+//     displayName: string (required, <= 100),
+//     photoURL: string (optional, <= 500, empty or http/https URL),
+//     totalSessions: int (required, >= 0, <= 1000000),
+//     bestStreak: int (required, >= 0, <= 100000),
+//     totalHits: int (required, >= 0, <= 100000000),
+//     avgAccuracy: number (required, 0..100),
+//     calibrationCentsOffset: number (required, -100..100),
+//     calibrationSensitivity: number (required, 0.5..2.0),
+//     calibrationNoiseFloor: number (required, 0..0.5),
+//     updatedAt: string (required, <= 64)
+//   Collection scores (ID: {scoreId}) ->
+//     ownerId: string (required, immutable, == auth.uid, <= 128),
+//     songId: string (required, immutable, <= 120),
+//     songTitle: string (required, <= 140),
+//     bestScore: int (required, 0..10000000),
+//     bestAccuracy: number (required, 0..100),
+//     bestStreak: int (required, 0..100000),
+//     playCount: int (required, 1..1000000),
+//     lastDifficulty: string (required, in ['easy', 'medium', 'hard']),
+//     lastAccuracy: number (required, 0..100),
+//     historyJson: string (required, <= 8000),
+//     updatedAt: string (required, <= 64)
+//   Collection customTracks (ID: {trackId}) ->
+//     ownerId: string (required, immutable, == auth.uid, <= 128),
+//     trackId: string (required, immutable, <= 120),
+//     title: string (required, <= 140),
+//     composer: string (required, <= 100),
+//     category: string (required, in ['Classical', 'Folk', 'Drills', 'My Recordings']),
+//     bpm: number (required, 20..300),
+//     keySignature: string (required, <= 32),
+//     sectionsJson: string (required, <= 4000),
+//     notesJson: string (required, <= 400000),
+//     noteCount: int (required, 1..10000),
+//     updatedAt: string (required, <= 64)
+//
+// Access Matrix:
+//   users/{userId} -> get/delete: owner only (auth.uid == userId); list: denied; create/update: owner only with strict schema validation and immutable uid.
+//   scores/{scoreId} -> get/list/delete: owner only (resource.data.ownerId == auth.uid); create: authenticated with ownerId == auth.uid and strict schema; update: owner only with immutable ownerId/songId and strict schema.
+//   customTracks/{trackId} -> get/list/delete: owner only (resource.data.ownerId == auth.uid); create: authenticated with ownerId == auth.uid and strict schema; update: owner only with immutable ownerId/trackId and strict schema.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'totalSessions',
+          'bestStreak',
+          'totalHits',
+          'avgAccuracy',
+          'calibrationCentsOffset',
+          'calibrationSensitivity',
+          'calibrationNoiseFloor',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'totalSessions',
+          'bestStreak',
+          'totalHits',
+          'avgAccuracy',
+          'calibrationCentsOffset',
+          'calibrationSensitivity',
+          'calibrationNoiseFloor',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || isValidPhotoUrl(data.photoURL))
+        && data.totalSessions is int && data.totalSessions >= 0 && data.totalSessions <= 1000000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.totalHits is int && data.totalHits >= 0 && data.totalHits <= 100000000
+        && data.avgAccuracy is number && data.avgAccuracy >= 0 && data.avgAccuracy <= 100
+        && data.calibrationCentsOffset is number && data.calibrationCentsOffset >= -100 && data.calibrationCentsOffset <= 100
+        && data.calibrationSensitivity is number && data.calibrationSensitivity >= 0.5 && data.calibrationSensitivity <= 2.0
+        && data.calibrationNoiseFloor is number && data.calibrationNoiseFloor >= 0 && data.calibrationNoiseFloor <= 0.5
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidScoreRecord(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'songId',
+          'songTitle',
+          'bestScore',
+          'bestAccuracy',
+          'bestStreak',
+          'playCount',
+          'lastDifficulty',
+          'lastAccuracy',
+          'historyJson',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'songId',
+          'songTitle',
+          'bestScore',
+          'bestAccuracy',
+          'bestStreak',
+          'playCount',
+          'lastDifficulty',
+          'lastAccuracy',
+          'historyJson',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.songId is string && data.songId.size() > 0 && data.songId.size() <= 120
+        && data.songTitle is string && data.songTitle.size() > 0 && data.songTitle.size() <= 140
+        && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 10000000
+        && data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.playCount is int && data.playCount >= 1 && data.playCount <= 1000000
+        && data.lastDifficulty in ['easy', 'medium', 'hard']
+        && data.lastAccuracy is number && data.lastAccuracy >= 0 && data.lastAccuracy <= 100
+        && data.historyJson is string && data.historyJson.size() >= 2 && data.historyJson.size() <= 8000
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidCustomTrack(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'trackId',
+          'title',
+          'composer',
+          'category',
+          'bpm',
+          'keySignature',
+          'sectionsJson',
+          'notesJson',
+          'noteCount',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'trackId',
+          'title',
+          'composer',
+          'category',
+          'bpm',
+          'keySignature',
+          'sectionsJson',
+          'notesJson',
+          'noteCount',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.trackId is string && data.trackId.size() > 0 && data.trackId.size() <= 120
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.composer is string && data.composer.size() > 0 && data.composer.size() <= 100
+        && data.category in ['Classical', 'Folk', 'Drills', 'My Recordings']
+        && data.bpm is number && data.bpm >= 20 && data.bpm <= 300
+        && data.keySignature is string && data.keySignature.size() > 0 && data.keySignature.size() <= 32
+        && data.sectionsJson is string && data.sectionsJson.size() >= 2 && data.sectionsJson.size() <= 4000
+        && data.notesJson is string && data.notesJson.size() >= 2 && data.notesJson.size() <= 400000
+        && data.noteCount is int && data.noteCount >= 1 && data.noteCount <= 10000
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['uid'])
+        && isValidUserProfile(request.resource.data);
+    }
+
+    match /scores/{scoreId} {
+      allow get, list, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidScoreRecord(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'songId'])
+        && isValidScoreRecord(request.resource.data);
+    }
+
+    match /customTracks/{trackId} {
+      allow get, list, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidCustomTrack(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'trackId'])
+        && isValidCustomTrack(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

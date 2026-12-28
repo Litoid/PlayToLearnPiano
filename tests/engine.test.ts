@@ -71,8 +71,8 @@ describe('musicTheory & finger gradient palette', () => {
 
 // ===== ADAPTIVE DIFFICULTY & CATALOG =====
 describe('difficultyAdapter & songCatalog', () => {
-  it('has 10 verified royalty-free starter songs with valid fingerings', () => {
-    expect(PUBLIC_DOMAIN_SONGS.length).toBe(10);
+  it('has 25+ verified royalty-free starter songs with valid fingerings', () => {
+    expect(PUBLIC_DOMAIN_SONGS.length).toBeGreaterThanOrEqual(25);
     for (const song of PUBLIC_DOMAIN_SONGS) {
       expect(song.notes.length).toBeGreaterThanOrEqual(16);
       for (const n of song.notes) {
@@ -100,7 +100,7 @@ describe('difficultyAdapter & songCatalog', () => {
   it('searches public-domain catalog and stores custom Free Mode tracks', () => {
     const catalog = new SongCatalog();
     expect(catalog.search('beethoven').length).toBeGreaterThanOrEqual(3);
-    expect(catalog.search('', 'Drills').length).toBe(2);
+    expect(catalog.search('', 'Drills').length).toBeGreaterThanOrEqual(6);
   });
 });
 
