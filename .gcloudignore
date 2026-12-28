@@ -1,0 +1,12 @@
+# made by alienGraphs | Cloud Run deployment ignore rules
+.git/
+.env
+.env.*
+.next/cache/
+node_modules/.cache/
+.cache/
+.turbo/
+coverage/
+*.map
+*.d.ts
+*.tsbuildinfo

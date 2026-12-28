@@ -1,0 +1,8 @@
+# made by alienGraphs | Git ignore rules for Pianator
+node_modules/
+dist/
+.env
+.env.*
+coverage/
+*.log
+.DS_Store
