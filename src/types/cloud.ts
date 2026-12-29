@@ -20,6 +20,13 @@ export interface UserProfileData {
   calibrationCentsOffset: number;
   calibrationSensitivity: number;
   calibrationNoiseFloor: number;
+  dailyGoalMinutes?: number;
+  currentDailyStreak?: number;
+  longestDailyStreak?: number;
+  totalPracticeMinutes?: number;
+  earTrainerSolved?: number;
+  dailyLogJson?: string;
+  badgesJson?: string;
   updatedAt: string;
 }
 

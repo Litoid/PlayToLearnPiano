@@ -15,6 +15,13 @@
         "calibrationCentsOffset": { "type": "number", "minimum": -100, "maximum": 100 },
         "calibrationSensitivity": { "type": "number", "minimum": 0.5, "maximum": 2.0 },
         "calibrationNoiseFloor": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "dailyGoalMinutes": { "type": "integer", "minimum": 5, "maximum": 120 },
+        "currentDailyStreak": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "longestDailyStreak": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "totalPracticeMinutes": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "earTrainerSolved": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "dailyLogJson": { "type": "string", "maxLength": 4000 },
+        "badgesJson": { "type": "string", "maxLength": 2000 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": [

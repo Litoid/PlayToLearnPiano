@@ -12,6 +12,13 @@ rules_version = '2';
 //     calibrationCentsOffset: number (required, -100..100),
 //     calibrationSensitivity: number (required, 0.5..2.0),
 //     calibrationNoiseFloor: number (required, 0..0.5),
+//     dailyGoalMinutes: int (optional, 5..120),
+//     currentDailyStreak: int (optional, 0..10000),
+//     longestDailyStreak: int (optional, 0..10000),
+//     totalPracticeMinutes: int (optional, 0..1000000),
+//     earTrainerSolved: int (optional, 0..1000000),
+//     dailyLogJson: string (optional, 2..4000),
+//     badgesJson: string (optional, 2..2000),
 //     updatedAt: string (required, <= 64)
 //   Collection scores (ID: {scoreId}) ->
 //     ownerId: string (required, immutable, == auth.uid, <= 128),
@@ -95,6 +102,13 @@ service cloud.firestore {
           'calibrationCentsOffset',
           'calibrationSensitivity',
           'calibrationNoiseFloor',
+          'dailyGoalMinutes',
+          'currentDailyStreak',
+          'longestDailyStreak',
+          'totalPracticeMinutes',
+          'earTrainerSolved',
+          'dailyLogJson',
+          'badgesJson',
           'updatedAt'
         ])
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
@@ -107,6 +121,13 @@ service cloud.firestore {
         && data.calibrationCentsOffset is number && data.calibrationCentsOffset >= -100 && data.calibrationCentsOffset <= 100
         && data.calibrationSensitivity is number && data.calibrationSensitivity >= 0.5 && data.calibrationSensitivity <= 2.0
         && data.calibrationNoiseFloor is number && data.calibrationNoiseFloor >= 0 && data.calibrationNoiseFloor <= 0.5
+        && (!('dailyGoalMinutes' in data) || (data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 120))
+        && (!('currentDailyStreak' in data) || (data.currentDailyStreak is int && data.currentDailyStreak >= 0 && data.currentDailyStreak <= 10000))
+        && (!('longestDailyStreak' in data) || (data.longestDailyStreak is int && data.longestDailyStreak >= 0 && data.longestDailyStreak <= 10000))
+        && (!('totalPracticeMinutes' in data) || (data.totalPracticeMinutes is int && data.totalPracticeMinutes >= 0 && data.totalPracticeMinutes <= 1000000))
+        && (!('earTrainerSolved' in data) || (data.earTrainerSolved is int && data.earTrainerSolved >= 0 && data.earTrainerSolved <= 1000000))
+        && (!('dailyLogJson' in data) || (data.dailyLogJson is string && data.dailyLogJson.size() >= 2 && data.dailyLogJson.size() <= 4000))
+        && (!('badgesJson' in data) || (data.badgesJson is string && data.badgesJson.size() >= 2 && data.badgesJson.size() <= 2000))
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 

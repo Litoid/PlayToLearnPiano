@@ -254,6 +254,35 @@ export class CloudSyncService {
     }
   }
 
+  public async saveProgressFields(
+    fields: Pick<
+      UserProfileData,
+      | 'dailyGoalMinutes'
+      | 'currentDailyStreak'
+      | 'longestDailyStreak'
+      | 'totalPracticeMinutes'
+      | 'earTrainerSolved'
+      | 'dailyLogJson'
+      | 'badgesJson'
+    >
+  ): Promise<boolean> {
+    const u = auth.currentUser;
+    if (!u) return false;
+    const base = this.state.profile ?? createDefaultProfile(toAuthSummary(u));
+    return this.writeProfile({
+      ...base,
+      uid: u.uid,
+      dailyGoalMinutes: Math.max(5, Math.min(120, Math.round(fields.dailyGoalMinutes ?? 15))),
+      currentDailyStreak: Math.max(0, Math.min(10000, Math.round(fields.currentDailyStreak ?? 0))),
+      longestDailyStreak: Math.max(0, Math.min(10000, Math.round(fields.longestDailyStreak ?? 0))),
+      totalPracticeMinutes: Math.max(0, Math.min(1000000, Math.round(fields.totalPracticeMinutes ?? 0))),
+      earTrainerSolved: Math.max(0, Math.min(1000000, Math.round(fields.earTrainerSolved ?? 0))),
+      dailyLogJson: String(fields.dailyLogJson ?? '{}').slice(0, 4000),
+      badgesJson: String(fields.badgesJson ?? '[]').slice(0, 2000),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
   private async writeProfile(profile: UserProfileData): Promise<boolean> {
     try {
       await setDoc(doc(db, 'users', profile.uid), profile, { merge: true });

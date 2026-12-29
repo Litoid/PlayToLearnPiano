@@ -1,16 +1,21 @@
-// made by alienGraphs | User profile, Google Sign-In, high scores, accuracy history, and calibration sync modal
+// made by alienGraphs | User profile, Google Sign-In, streaks, badges, high scores, and calibration sync modal
 import { ICONS, renderMascotSvg } from '../assets/mascot';
 import { getStandaloneBrowserUrl } from '../cloud/firebaseClient';
+import type { PracticeProgressData, StreakSummary } from '../progress/practiceProgress';
 import type { CloudSyncSnapshot } from '../types/cloud';
+import { renderProfileProgressSection } from './profileProgressSection';
 
 // ===== PROFILE MODAL =====
 export class ProfileModal {
   private overlay: HTMLElement;
   private snapshot: CloudSyncSnapshot | null = null;
+  private progress: PracticeProgressData | null = null;
+  private streakSummary: StreakSummary | null = null;
   private isOpen = false;
   private onSignIn: () => Promise<void>;
   private onSignOut: () => Promise<void>;
   private onSyncCalibration: () => Promise<void>;
+  private onSetDailyGoal: ((mins: number) => void) | null = null;
 
   constructor(
     root: HTMLElement,
@@ -30,6 +35,16 @@ export class ProfileModal {
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close();
     });
+  }
+
+  public bindProgressHandler(onSetDailyGoal: (mins: number) => void): void {
+    this.onSetDailyGoal = onSetDailyGoal;
+  }
+
+  public updateProgress(data: PracticeProgressData, summary: StreakSummary): void {
+    this.progress = data;
+    this.streakSummary = summary;
+    if (this.isOpen) this.render();
   }
 
   public updateSnapshot(snap: CloudSyncSnapshot): void {
@@ -54,11 +69,12 @@ export class ProfileModal {
     const profile = snap?.profile ?? null;
     const scores = snap ? [...snap.scores.values()].sort((a, b) => b.bestScore - a.bestScore) : [];
     const standaloneUrl = getStandaloneBrowserUrl();
+    const progressHtml = renderProfileProgressSection(this.progress, this.streakSummary);
 
     this.overlay.innerHTML = `
       <div class="modal-card profile-modal">
         <div class="modal-header">
-          <div class="brand-inline">${renderMascotSvg(user ? 'happy' : 'idle', 30)}<h2>Pianist Profile &amp; Cloud Sync</h2></div>
+          <div class="brand-inline">${renderMascotSvg(user ? 'happy' : 'idle', 30)}<h2>Pianist Profile &amp; Streaks</h2></div>
           <button class="icon-btn elastic" data-act="close" aria-label="Close">${ICONS.close}</button>
         </div>
         <div class="profile-body">
@@ -66,7 +82,7 @@ export class ProfileModal {
             !user
               ? `
             <div class="auth-hero">
-              <p>Play any song right away without logging in. Sign in with Google to sync your high scores, accuracy streaks, upright piano calibration, and custom compositions across devices.</p>
+              <p>Play any song right away without logging in. Sign in with Google to sync your daily streaks, badges, high scores, calibration, and custom tracks across devices.</p>
               <button class="pill-btn primary lg elastic" data-act="signin">${ICONS.user}<span>Sign in with Google</span></button>
               ${
                 snap?.needsExternalBrowserSignIn
@@ -74,7 +90,8 @@ export class ProfileModal {
                   : ''
               }
               ${snap?.lastError ? `<div class="profile-alert" role="alert">${this.escapeHtml(snap.lastError)}</div>` : ''}
-            </div>`
+            </div>
+            ${progressHtml}`
               : `
             <div class="profile-user-bar">
               <div class="profile-identity">
@@ -90,9 +107,11 @@ export class ProfileModal {
             <div class="profile-kpi-grid">
               <div class="kpi-card"><span class="kpi-val">${profile?.totalSessions ?? 0}</span><span class="kpi-lbl">Sessions</span></div>
               <div class="kpi-card"><span class="kpi-val">${profile?.avgAccuracy ?? 100}%</span><span class="kpi-lbl">Avg Acc</span></div>
-              <div class="kpi-card"><span class="kpi-val">🔥${profile?.bestStreak ?? 0}</span><span class="kpi-lbl">Best Streak</span></div>
+              <div class="kpi-card"><span class="kpi-val">🔥${profile?.bestStreak ?? 0}</span><span class="kpi-lbl">Best Combo</span></div>
               <div class="kpi-card"><span class="kpi-val">${snap?.customTracks.length ?? 0}</span><span class="kpi-lbl">Saved Tracks</span></div>
             </div>
+
+            ${progressHtml}
 
             <div class="profile-cal-bar">
               <div>
@@ -138,6 +157,9 @@ export class ProfileModal {
     this.overlay.querySelector('[data-act="signin"]')?.addEventListener('click', () => void this.onSignIn());
     this.overlay.querySelector('[data-act="signout"]')?.addEventListener('click', () => void this.onSignOut());
     this.overlay.querySelector('[data-act="sync-cal"]')?.addEventListener('click', () => void this.onSyncCalibration());
+    this.overlay.querySelectorAll<HTMLElement>('[data-goal]').forEach((btn) => {
+      btn.addEventListener('click', () => this.onSetDailyGoal?.(Number(btn.dataset.goal)));
+    });
   }
 
   private escapeHtml(str: string): string {
