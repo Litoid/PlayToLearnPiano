@@ -261,6 +261,17 @@ export class PracticeProgressStore {
     this.emit();
   }
 
+  public replaceFromBackup(restored: PracticeProgressData): void {
+    this.data = {
+      ...restored,
+      dailyLog: pruneDailyLog(restored.dailyLog),
+      unlockedBadges: [...new Set(restored.unlockedBadges)],
+    };
+    this.recomputeStreak();
+    this.saveLocal();
+    this.emit();
+  }
+
   public toCloudFields(): Pick<
     UserProfileData,
     | 'dailyGoalMinutes'

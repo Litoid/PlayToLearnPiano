@@ -1,5 +1,15 @@
-// made by alienGraphs | Multi-voice Web Audio piano synth (Grand, Upright, E-Piano) with hammer transient and metronome click
+// made by alienGraphs | Multi-voice Web Audio piano synth (Grand, Upright, E-Piano) with Concert Hall Reverb and velocity dynamics
 import { midiToFreq } from '../engine/musicTheory';
+import {
+  buildConcertHallImpulse,
+  clampToneMix,
+  computeVelocityCurve,
+  loadSavedToneMix,
+  saveToneMix,
+  type ToneMixSettings,
+} from './concertReverb';
+
+export type { ToneMixSettings };
 
 // ===== TYPES & PRESETS =====
 export type PianoVoicePreset = 'grand' | 'upright' | 'electric';
@@ -92,15 +102,20 @@ interface PianoVoice {
 export class PianoSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private dryGain: GainNode | null = null;
+  private reverbSendGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private sustainDown = false;
   private preset: PianoVoicePreset = 'grand';
+  private toneMix: ToneMixSettings;
   private activeVoices = new Map<number, PianoVoice>();
   private sustainedMidis = new Set<number>();
+  private sustainListeners = new Set<(down: boolean) => void>();
 
   constructor() {
     this.preset = this.loadSavedPreset();
+    this.toneMix = loadSavedToneMix();
   }
 
   private loadSavedPreset(): PianoVoicePreset {
@@ -126,6 +141,28 @@ export class PianoSynth {
     }
   }
 
+  // ===== TONE MIX & CONCERT HALL REVERB =====
+  public getToneMix(): ToneMixSettings {
+    return { ...this.toneMix };
+  }
+
+  public setToneMix(partial: Partial<ToneMixSettings>): ToneMixSettings {
+    this.toneMix = clampToneMix(partial, this.toneMix);
+    saveToneMix(this.toneMix);
+    this.applyToneMixGains();
+    return { ...this.toneMix };
+  }
+
+  private applyToneMixGains(): void {
+    if (!this.ctx || !this.masterGain || !this.dryGain || !this.reverbSendGain) return;
+    const now = this.ctx.currentTime;
+    const wet = this.toneMix.reverbEnabled ? this.toneMix.reverbMix * 0.68 : 0;
+    const dry = this.toneMix.reverbEnabled ? Math.max(0.72, 1 - this.toneMix.reverbMix * 0.24) : 1;
+    this.masterGain.gain.setTargetAtTime(0.54 * this.toneMix.volume, now, 0.015);
+    this.dryGain.gain.setTargetAtTime(dry, now, 0.015);
+    this.reverbSendGain.gain.setTargetAtTime(wet, now, 0.02);
+  }
+
   private ensureContext(allowWhenMuted = false): AudioContext | null {
     if (this.muted && !allowWhenMuted) return null;
     if (typeof window === 'undefined') return null;
@@ -138,10 +175,20 @@ export class PianoSynth {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.44;
+      this.dryGain = this.ctx.createGain();
+      this.reverbSendGain = this.ctx.createGain();
+
+      const convolver = this.ctx.createConvolver();
+      convolver.buffer = buildConcertHallImpulse(this.ctx, 2.0, 2.6);
+
+      this.dryGain.connect(this.masterGain);
+      this.reverbSendGain.connect(convolver);
+      convolver.connect(this.masterGain);
       this.masterGain.connect(comp);
       comp.connect(this.ctx.destination);
+
       this.noiseBuffer = this.buildHammerNoiseBuffer(this.ctx);
+      this.applyToneMixGains();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -169,8 +216,14 @@ export class PianoSynth {
     return this.muted;
   }
 
-  // ===== SUSTAIN PEDAL (CC64) =====
+  // ===== SUSTAIN PEDAL (CC64 / TOUCH / SHIFT) =====
+  public onSustainChange(fn: (down: boolean) => void): () => void {
+    this.sustainListeners.add(fn);
+    return () => this.sustainListeners.delete(fn);
+  }
+
   public setSustain(down: boolean): void {
+    const changed = this.sustainDown !== down;
     this.sustainDown = down;
     if (!down && this.sustainedMidis.size > 0) {
       const toRelease = [...this.sustainedMidis];
@@ -178,6 +231,9 @@ export class PianoSynth {
       for (const midi of toRelease) {
         this.releaseVoiceImmediate(midi);
       }
+    }
+    if (changed) {
+      for (const fn of this.sustainListeners) fn(down);
     }
   }
 
@@ -211,29 +267,29 @@ export class PianoSynth {
   // ===== NOTE ON / OFF =====
   public noteOn(midi: number, velocity = 0.78, autoStopSec?: number): void {
     const ctx = this.ensureContext(false);
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.dryGain || !this.reverbSendGain) return;
 
     this.sustainedMidis.delete(midi);
     this.releaseVoiceImmediate(midi);
     const now = ctx.currentTime;
     const freq = midiToFreq(midi);
-    const vel = Math.max(0.08, Math.min(1, velocity));
+    const vel = computeVelocityCurve(velocity);
     const spec = VOICE_PRESETS[this.preset];
+    const bright = this.toneMix.brightness;
+    const attackSec = Math.max(0.004, spec.attackSec * (1.22 - vel * 0.38));
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(vel * 0.52, now + spec.attackSec);
+    env.gain.linearRampToValueAtTime(vel * 0.54, now + attackSec);
     env.gain.exponentialRampToValueAtTime(Math.max(0.035, vel * spec.sustainRatio), now + spec.decaySec);
     env.gain.exponentialRampToValueAtTime(0.001, now + spec.tailSec);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    const peakBrightness = Math.min(9600, freq * (spec.brightnessBase + vel * spec.brightnessVel));
+    const peakBrightness = Math.min(11500, Math.max(520, freq * (spec.brightnessBase + vel * spec.brightnessVel) * bright));
+    const settleBrightness = Math.max(spec.filterFloor * (0.65 + bright * 0.35), freq * (1.7 + vel * 1.5) * bright);
     filter.frequency.setValueAtTime(peakBrightness, now);
-    filter.frequency.exponentialRampToValueAtTime(
-      Math.max(spec.filterFloor, freq * (1.7 + vel * 1.5)),
-      now + 0.48
-    );
+    filter.frequency.exponentialRampToValueAtTime(Math.min(10500, settleBrightness), now + 0.48);
 
     const oscs: OscillatorNode[] = [];
     for (const h of spec.harmonics) {
@@ -242,7 +298,8 @@ export class PianoSynth {
       osc.frequency.setValueAtTime(freq * h.ratio, now);
       if (h.detuneCents) osc.detune.setValueAtTime(h.detuneCents, now);
       const g = ctx.createGain();
-      g.gain.value = h.gain * (h.ratio === 1 ? 1 : 0.75 + vel * 0.45);
+      const harmonicScale = h.ratio === 1 ? 1 : (0.7 + vel * 0.5) * (0.75 + bright * 0.25);
+      g.gain.value = h.gain * harmonicScale;
       osc.connect(g);
       g.connect(filter);
       osc.start(now);
@@ -255,10 +312,10 @@ export class PianoSynth {
       noise.buffer = this.noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(Math.min(5400, spec.hammerFreqHz + freq * 0.7), now);
+      bp.frequency.setValueAtTime(Math.min(6200, (spec.hammerFreqHz + freq * 0.7) * bright), now);
       bp.Q.value = 1.4;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(spec.hammerGain * vel, now);
+      ng.gain.setValueAtTime(spec.hammerGain * vel * (0.7 + bright * 0.3), now);
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
       noise.connect(bp);
       bp.connect(ng);
@@ -273,7 +330,7 @@ export class PianoSynth {
       tine.type = 'sine';
       tine.frequency.setValueAtTime(freq * 7, now);
       const tg = ctx.createGain();
-      tg.gain.setValueAtTime(spec.tineGain * vel, now);
+      tg.gain.setValueAtTime(spec.tineGain * vel * bright, now);
       tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
       tine.connect(tg);
       tg.connect(env);
@@ -282,7 +339,8 @@ export class PianoSynth {
     }
 
     filter.connect(env);
-    env.connect(this.masterGain);
+    env.connect(this.dryGain);
+    env.connect(this.reverbSendGain);
 
     let stopped = false;
     const stop = (): void => {
@@ -322,7 +380,7 @@ export class PianoSynth {
   }
 
   public stopAll(): void {
-    this.sustainDown = false;
+    this.setSustain(false);
     this.sustainedMidis.clear();
     for (const voice of this.activeVoices.values()) voice.stop();
     this.activeVoices.clear();

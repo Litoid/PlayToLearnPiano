@@ -26,6 +26,7 @@ export interface Phase4Deps {
   onMidiNoteOn: (midi: number, velocity: number) => void;
   onMidiNoteOff: (midi: number) => void;
   onPauseSong: () => void;
+  onSightQuizResult?: (responseMs: number, isTriad: boolean, correct: boolean, targetMidis: number[]) => void;
 }
 
 // ===== PHASE 4/5 TRAINER & MIDI COORDINATOR =====
@@ -294,13 +295,16 @@ export class Phase4Coordinator {
     if (!this.earPanel.isVisible() || triggers.length === 0) return;
 
     if (this.trainerMode === 'sight') {
+      const card = this.sightEngine.getCard();
       const res = this.sightEngine.evaluateInput(activeInput, triggers, nowMs);
       if (res.status === 'correct') {
+        if (card && res.responseMs) this.deps.onSightQuizResult?.(res.responseMs, card.isTriad, true, card.targetMidis);
         this.earPanel.setFeedback(res.feedback, 'good', { ...this.buildViewState(), sightMatchedMidis: res.matchedMidis });
         this.onTrainerSolved(950);
       } else if (res.status === 'progress') {
         this.earPanel.setFeedback(res.feedback, 'good', { ...this.buildViewState(), sightMatchedMidis: res.matchedMidis });
       } else if (res.status === 'wrong') {
+        if (card) this.deps.onSightQuizResult?.(Math.max(100, nowMs - card.shownAtMs), card.isTriad, false, card.targetMidis);
         this.earPanel.setFeedback(res.feedback, 'bad', this.buildViewState());
         this.deps.hud.setMascotMood('oops');
       }

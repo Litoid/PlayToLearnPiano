@@ -1,0 +1,275 @@
+/* made by alienGraphs | Phase 6 styles: Concert Hall Reverb sliders, Sustain Pedal indicator, Song Mastery stars, Analytics & Backup */
+
+/* ===== COMPACT SUSTAIN PEDAL HUD BUTTON ===== */
+.sustain-btn {
+  position: relative;
+}
+
+.sustain-btn .sustain-led {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.sustain-btn.sustain-on {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+}
+
+.sustain-btn.sustain-on .sustain-led {
+  background: #fbbf24;
+  box-shadow: 0 0 7px #fbbf24;
+}
+
+/* ===== TONE MIX & REVERB SLIDERS IN METRONOME POPOVER ===== */
+.metro-popover {
+  max-height: calc(100vh - 58px);
+  overflow-y: auto;
+}
+
+.tone-slider-row {
+  display: grid;
+  grid-template-columns: 66px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.tone-slider-row.dim {
+  opacity: 0.45;
+}
+
+.tone-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.tone-slider-row b {
+  text-align: right;
+  font-size: 11px;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.metro-sustain-row {
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+/* ===== PROFILE ANALYTICS & SONG MASTERY ===== */
+.analytics-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #131b2e;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.analytics-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.analytics-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.mastery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.mastery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #172139;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.mastery-info {
+  min-width: 0;
+}
+
+.mastery-stars {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.mastery-star {
+  color: rgba(148, 163, 184, 0.28);
+}
+
+.mastery-star.lit {
+  color: #fbbf24;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.45);
+}
+
+.diff-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.diff-chip.diff-easy {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+.diff-chip.diff-medium {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.diff-chip.diff-hard {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+}
+
+/* ===== WEAK NOTES & SIGHT-READING TREND ===== */
+.analytics-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.analytics-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #151e33;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.analytics-muted {
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.weak-notes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.weak-note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: rgba(255, 77, 90, 0.14);
+  border: 1px solid rgba(255, 77, 90, 0.34);
+  color: #fecdd3;
+}
+
+.weak-note-chip b {
+  color: #ffffff;
+}
+
+.sight-trend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sight-trend-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.sight-trend-stats b {
+  color: #f8fafc;
+}
+
+.trend-pill {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.trend-pill.good {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
+.trend-pill.warn {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
+.sight-sparkline {
+  background: rgba(8, 13, 26, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 8px;
+}
+
+/* ===== JSON BACKUP / RESTORE BAR ===== */
+.backup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #151e33;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 12.5px;
+}
+
+.backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 620px) {
+  .analytics-split {
+    grid-template-columns: 1fr;
+  }
+
+  .backup-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

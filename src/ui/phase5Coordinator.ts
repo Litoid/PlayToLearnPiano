@@ -1,6 +1,10 @@
-// made by alienGraphs | Phase 5 coordinator for BPM-synced Metronome, 4-beat Count-In overlay, and Voice Preset popover
+// made by alienGraphs | Phase 5/6 coordinator for Metronome, Count-In, Tone/Reverb popover, Sustain, and Practice Analytics
 import { MetronomeEngine } from '../audio/metronomeEngine';
 import { VOICE_PRESETS, type PianoSynth, type PianoVoicePreset } from '../audio/pianoSynth';
+import { PracticeAnalyticsStore } from '../progress/practiceAnalytics';
+import { toLocalDateKey, type PracticeProgressStore } from '../progress/practiceProgress';
+import type { Difficulty, SessionStats, SongTrack } from '../types/piano';
+import type { AppOverlays } from './appOverlays';
 import type { TopHud } from './topHud';
 
 // ===== DEPENDENCIES =====
@@ -9,14 +13,17 @@ export interface Phase5Deps {
   stageShell: HTMLElement;
   synth: PianoSynth;
   hud: TopHud;
+  overlays: AppOverlays;
+  progress: PracticeProgressStore;
   getSongBpm: () => number;
   getSpeed: () => number;
   onCountInComplete: () => void;
 }
 
-// ===== PHASE 5 COORDINATOR =====
+// ===== PHASE 5/6 COORDINATOR =====
 export class Phase5Coordinator {
   public readonly metronome = new MetronomeEngine();
+  public readonly analytics = new PracticeAnalyticsStore();
   private deps: Phase5Deps;
   private popover: HTMLElement;
   private countInOverlay: HTMLElement;
@@ -41,8 +48,48 @@ export class Phase5Coordinator {
       }
     });
 
+    this.deps.synth.onSustainChange((down) => {
+      this.deps.hud.setMidiSustain(down);
+      if (!this.popover.classList.contains('hidden')) this.renderPopover();
+    });
+
+    this.analytics.subscribe((data) => deps.overlays.profileModal.updateAnalytics(data));
+    deps.overlays.profileModal.bindAnalyticsHandlers({
+      onExportBackup: () => this.downloadBackupJson(),
+      onImportBackup: (raw) => this.importBackupJson(raw),
+    });
+
     this.syncHudButton(false);
     this.renderPopover();
+  }
+
+  // ===== ANALYTICS & BACKUP HELPERS =====
+  public recordSongMastery(song: SongTrack, stats: SessionStats, difficulty: Difficulty): void {
+    const rec = this.analytics.recordSongCompletion(song.id, song.title, stats.accuracy, stats.score, difficulty);
+    if (rec.stars > 0) {
+      this.deps.hud.showToast(`${song.title}: ${'★'.repeat(rec.stars)} Mastery (${stats.accuracy}%)`, 2800);
+    }
+  }
+
+  private downloadBackupJson(): void {
+    const json = this.analytics.exportBackup(this.deps.progress);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pianator-progress-${toLocalDateKey()}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.deps.hud.showToast('Exported practice progress JSON backup!', 2400);
+  }
+
+  private importBackupJson(raw: string): void {
+    const res = this.analytics.restoreBackup(raw, this.deps.progress);
+    if (!res.ok) {
+      this.deps.hud.showToast(`Restore failed: ${res.error}`, 3400);
+      return;
+    }
+    this.deps.hud.showToast(`Restored backup (${res.songCount} mastered songs)!`, 2800);
   }
 
   // ===== POPOVER TOGGLE =====
@@ -146,6 +193,8 @@ export class Phase5Coordinator {
     const snap = this.metronome.getSnapshot();
     const bpm = this.metronome.setTempo(this.deps.getSongBpm(), this.deps.getSpeed());
     const activePreset = this.deps.synth.getVoicePreset();
+    const mix = this.deps.synth.getToneMix();
+    const sustainOn = this.deps.synth.isSustainDown();
 
     const presetBtns = (['grand', 'upright', 'electric'] as PianoVoicePreset[])
       .map((id) => {
@@ -180,9 +229,44 @@ export class Phase5Coordinator {
       <div class="metro-voice-block">
         <div class="metro-label">
           <span>Acoustic Piano Voice</span>
-          <small>Hammer transient &amp; harmonics</small>
+          <small>Velocity dynamics &amp; hammer transient</small>
         </div>
         <div class="seg-control metro-voice-seg">${presetBtns}</div>
+      </div>
+      <div class="metro-voice-block">
+        <div class="metro-row">
+          <div class="metro-label">
+            <span>Concert Hall Reverb</span>
+            <small>Stereo IR hall ambience</small>
+          </div>
+          <button class="pill-btn sm elastic ${mix.reverbEnabled ? 'primary' : ''}" data-metro-act="toggle-reverb">
+            ${mix.reverbEnabled ? 'ON' : 'OFF'}
+          </button>
+        </div>
+        <label class="tone-slider-row ${mix.reverbEnabled ? '' : 'dim'}">
+          <span>Hall Mix</span>
+          <input type="range" min="0" max="85" step="5" value="${Math.round(mix.reverbMix * 100)}" data-tone-slider="reverbMix" ${mix.reverbEnabled ? '' : 'disabled'} />
+          <b id="toneValReverb">${Math.round(mix.reverbMix * 100)}%</b>
+        </label>
+        <label class="tone-slider-row">
+          <span>Brightness</span>
+          <input type="range" min="50" max="150" step="5" value="${Math.round(mix.brightness * 100)}" data-tone-slider="brightness" />
+          <b id="toneValBright">${Math.round(mix.brightness * 100)}%</b>
+        </label>
+        <label class="tone-slider-row">
+          <span>Volume</span>
+          <input type="range" min="10" max="100" step="5" value="${Math.round(mix.volume * 100)}" data-tone-slider="volume" />
+          <b id="toneValVol">${Math.round(mix.volume * 100)}%</b>
+        </label>
+      </div>
+      <div class="metro-row metro-sustain-row">
+        <div class="metro-label">
+          <span>Sustain Pedal</span>
+          <small>Hold Shift, MIDI CC64, or tap</small>
+        </div>
+        <button class="pill-btn sm elastic ${sustainOn ? 'accent' : ''}" data-metro-act="toggle-sustain">
+          ${sustainOn ? 'HELD' : 'OFF'}
+        </button>
       </div>
     `;
 
@@ -199,11 +283,31 @@ export class Phase5Coordinator {
       this.renderPopover();
     });
 
+    this.popover.querySelector('[data-metro-act="toggle-reverb"]')?.addEventListener('click', () => {
+      const next = !this.deps.synth.getToneMix().reverbEnabled;
+      this.deps.synth.setToneMix({ reverbEnabled: next });
+      this.renderPopover();
+    });
+
+    this.popover.querySelector('[data-metro-act="toggle-sustain"]')?.addEventListener('click', () => {
+      this.deps.synth.setSustain(!this.deps.synth.isSustainDown());
+    });
+
+    this.popover.querySelectorAll<HTMLInputElement>('[data-tone-slider]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const key = input.dataset.toneSlider as 'reverbMix' | 'brightness' | 'volume';
+        const pct = Number(input.value);
+        this.deps.synth.setToneMix({ [key]: pct / 100 });
+        const lblId = key === 'reverbMix' ? '#toneValReverb' : key === 'brightness' ? '#toneValBright' : '#toneValVol';
+        const lbl = this.popover.querySelector(lblId);
+        if (lbl) lbl.textContent = `${pct}%`;
+      });
+    });
+
     this.popover.querySelectorAll<HTMLElement>('[data-voice-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const preset = btn.dataset.voicePreset as PianoVoicePreset;
         this.deps.synth.setVoicePreset(preset);
-        // Play a brief C Major preview arpeggio so the user hears the tone immediately
         [60, 64, 67].forEach((m, idx) => {
           window.setTimeout(() => this.deps.synth.noteOn(m, 0.72, 0.55), idx * 75);
         });

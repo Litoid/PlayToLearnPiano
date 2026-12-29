@@ -1,8 +1,10 @@
-// made by alienGraphs | User profile, Google Sign-In, streaks, badges, high scores, and calibration sync modal
+// made by alienGraphs | User profile, Google Sign-In, streaks, badges, mastery analytics, backup/restore, and calibration sync modal
 import { ICONS, renderMascotSvg } from '../assets/mascot';
 import { getStandaloneBrowserUrl } from '../cloud/firebaseClient';
+import type { PracticeAnalyticsData } from '../progress/practiceAnalytics';
 import type { PracticeProgressData, StreakSummary } from '../progress/practiceProgress';
 import type { CloudSyncSnapshot } from '../types/cloud';
+import { renderProfileAnalyticsSection } from './profileAnalyticsSection';
 import { renderProfileProgressSection } from './profileProgressSection';
 
 // ===== PROFILE MODAL =====
@@ -11,11 +13,14 @@ export class ProfileModal {
   private snapshot: CloudSyncSnapshot | null = null;
   private progress: PracticeProgressData | null = null;
   private streakSummary: StreakSummary | null = null;
+  private analytics: PracticeAnalyticsData | null = null;
   private isOpen = false;
   private onSignIn: () => Promise<void>;
   private onSignOut: () => Promise<void>;
   private onSyncCalibration: () => Promise<void>;
   private onSetDailyGoal: ((mins: number) => void) | null = null;
+  private onExportBackup: (() => void) | null = null;
+  private onImportBackup: ((rawJson: string) => void) | null = null;
 
   constructor(
     root: HTMLElement,
@@ -41,9 +46,19 @@ export class ProfileModal {
     this.onSetDailyGoal = onSetDailyGoal;
   }
 
+  public bindAnalyticsHandlers(handlers: { onExportBackup: () => void; onImportBackup: (rawJson: string) => void }): void {
+    this.onExportBackup = handlers.onExportBackup;
+    this.onImportBackup = handlers.onImportBackup;
+  }
+
   public updateProgress(data: PracticeProgressData, summary: StreakSummary): void {
     this.progress = data;
     this.streakSummary = summary;
+    if (this.isOpen) this.render();
+  }
+
+  public updateAnalytics(data: PracticeAnalyticsData): void {
+    this.analytics = data;
     if (this.isOpen) this.render();
   }
 
@@ -70,11 +85,12 @@ export class ProfileModal {
     const scores = snap ? [...snap.scores.values()].sort((a, b) => b.bestScore - a.bestScore) : [];
     const standaloneUrl = getStandaloneBrowserUrl();
     const progressHtml = renderProfileProgressSection(this.progress, this.streakSummary);
+    const analyticsHtml = renderProfileAnalyticsSection(this.analytics);
 
     this.overlay.innerHTML = `
       <div class="modal-card profile-modal">
         <div class="modal-header">
-          <div class="brand-inline">${renderMascotSvg(user ? 'happy' : 'idle', 30)}<h2>Pianist Profile &amp; Streaks</h2></div>
+          <div class="brand-inline">${renderMascotSvg(user ? 'happy' : 'idle', 30)}<h2>Pianist Profile &amp; Analytics</h2></div>
           <button class="icon-btn elastic" data-act="close" aria-label="Close">${ICONS.close}</button>
         </div>
         <div class="profile-body">
@@ -91,7 +107,8 @@ export class ProfileModal {
               }
               ${snap?.lastError ? `<div class="profile-alert" role="alert">${this.escapeHtml(snap.lastError)}</div>` : ''}
             </div>
-            ${progressHtml}`
+            ${progressHtml}
+            ${analyticsHtml}`
               : `
             <div class="profile-user-bar">
               <div class="profile-identity">
@@ -112,6 +129,7 @@ export class ProfileModal {
             </div>
 
             ${progressHtml}
+            ${analyticsHtml}
 
             <div class="profile-cal-bar">
               <div>
@@ -159,6 +177,15 @@ export class ProfileModal {
     this.overlay.querySelector('[data-act="sync-cal"]')?.addEventListener('click', () => void this.onSyncCalibration());
     this.overlay.querySelectorAll<HTMLElement>('[data-goal]').forEach((btn) => {
       btn.addEventListener('click', () => this.onSetDailyGoal?.(Number(btn.dataset.goal)));
+    });
+    this.overlay.querySelector('[data-act="export-backup"]')?.addEventListener('click', () => this.onExportBackup?.());
+    const fileInput = this.overlay.querySelector('#backupFileInput') as HTMLInputElement | null;
+    this.overlay.querySelector('[data-act="import-backup"]')?.addEventListener('click', () => fileInput?.click());
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      void file.text().then((txt) => this.onImportBackup?.(txt));
+      fileInput.value = '';
     });
   }
 
