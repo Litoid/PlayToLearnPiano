@@ -1,12 +1,18 @@
-// made by alienGraphs | Phase 4 coordinator for Web MIDI, daily streaks/badges, and Ear-Trainer drills
+// made by alienGraphs | Phase 4/5 coordinator for Web MIDI, streaks/badges, Ear-Trainer, Sight-Reading Quiz & Chord Drills
 import type { PianoSynth } from '../audio/pianoSynth';
 import { WebMidiInput, type MidiDeviceInfo } from '../audio/webMidiInput';
 import type { AppCloudController } from '../cloud/appCloudController';
 import { PracticeProgressStore, type BadgeDefinition } from '../progress/practiceProgress';
 import { EarTrainerEngine, type EarChallenge, type EarDrillMode } from '../trainer/earTrainerEngine';
+import {
+  ChordProgressionEngine,
+  SightReadingQuizEngine,
+  type SightCardKind,
+  type TrainerMode,
+} from '../trainer/sightAndProgressionEngine';
 import type { SessionStats } from '../types/piano';
 import type { AppOverlays } from './appOverlays';
-import { EarTrainerPanel } from './earTrainerPanel';
+import { EarTrainerPanel, type TrainerViewState } from './earTrainerPanel';
 import type { TopHud } from './topHud';
 
 // ===== DEPENDENCIES =====
@@ -22,14 +28,17 @@ export interface Phase4Deps {
   onPauseSong: () => void;
 }
 
-// ===== PHASE 4 COORDINATOR =====
+// ===== PHASE 4/5 TRAINER & MIDI COORDINATOR =====
 export class Phase4Coordinator {
   public readonly midi: WebMidiInput;
   public readonly progress = new PracticeProgressStore();
   public readonly earEngine = new EarTrainerEngine();
+  public readonly sightEngine = new SightReadingQuizEngine();
+  public readonly progEngine = new ChordProgressionEngine();
   private earPanel: EarTrainerPanel;
   private midiPopover: HTMLElement;
   private deps: Phase4Deps;
+  private trainerMode: TrainerMode = 'note';
   private earPlayTimers: number[] = [];
   private earNextTimer: number | null = null;
   private mergedProfileUid: string | null = null;
@@ -40,8 +49,7 @@ export class Phase4Coordinator {
     this.midi = new WebMidiInput({
       onNoteOn: (midi, vel) => {
         deps.onMidiNoteOn(midi, vel);
-        const badges = this.progress.markWebMidiUsed();
-        this.announceNewBadges(badges);
+        this.announceNewBadges(this.progress.markWebMidiUsed());
       },
       onNoteOff: (midi) => deps.onMidiNoteOff(midi),
       onSustainChange: (down) => {
@@ -59,16 +67,16 @@ export class Phase4Coordinator {
     deps.root.appendChild(this.midiPopover);
     document.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (!this.midiPopover.contains(target) && !target.closest('#btnMidi')) {
+      if (target && !this.midiPopover.contains(target) && !target.closest('#btnMidi')) {
         this.midiPopover.classList.add('hidden');
       }
     });
 
     this.earPanel = new EarTrainerPanel(deps.stageShell, {
-      onModeChange: (mode) => this.switchEarMode(mode),
-      onReplay: () => this.playCurrentChallenge(),
-      onNext: () => this.advanceEarChallenge(),
+      onModeChange: (mode) => this.switchTrainerMode(mode),
+      onSightKindChange: (kind) => this.switchSightKind(kind),
+      onReplay: () => this.playCurrentTrainerAudio(),
+      onNext: () => this.advanceTrainerChallenge(),
       onClose: () => this.closeEarTrainer(),
     });
 
@@ -156,21 +164,17 @@ export class Phase4Coordinator {
     });
   }
 
-  // ===== EAR-TRAINER CONTROLS =====
-  public isEarTrainerOpen(): boolean {
-    return this.earPanel.isVisible();
-  }
+  // ===== TRAINER (EAR + SIGHT-READING + CHORD PROGRESSIONS) =====
+  public isEarTrainerOpen(): boolean { return this.earPanel.isVisible(); }
+  public shouldHideFallingBars(): boolean { return this.earPanel.isVisible() && (this.trainerMode === 'sight' || this.trainerMode === 'progression'); }
 
   public toggleEarTrainer(): void {
-    if (this.earPanel.isVisible()) {
-      this.closeEarTrainer();
-      return;
-    }
+    if (this.earPanel.isVisible()) return this.closeEarTrainer();
     this.deps.onPauseSong();
-    const challenge = this.earEngine.getChallenge() ?? this.earEngine.nextChallenge();
-    this.earPanel.open(challenge, this.earEngine.getStats());
+    this.ensureCurrentChallenge();
+    this.earPanel.open(this.buildViewState(), this.defaultPromptFeedback());
     this.deps.hud.setEarTrainerActive(true);
-    this.playChallengeAudio(challenge);
+    if (this.trainerMode !== 'sight') this.playCurrentTrainerAudio();
   }
 
   public closeEarTrainer(): void {
@@ -179,31 +183,72 @@ export class Phase4Coordinator {
     this.deps.hud.setEarTrainerActive(false);
   }
 
-  private switchEarMode(mode: EarDrillMode): void {
-    this.clearEarTimers();
-    const challenge = this.earEngine.setMode(mode);
-    this.earPanel.updateChallenge(challenge, this.earEngine.getStats());
-    this.playChallengeAudio(challenge);
+  private ensureCurrentChallenge(): void {
+    if (this.trainerMode === 'sight' && !this.sightEngine.getCard()) this.sightEngine.nextCard(performance.now());
+    else if (this.trainerMode === 'progression' && !this.progEngine.getChallenge()) this.progEngine.nextChallenge();
+    else if (this.trainerMode !== 'sight' && this.trainerMode !== 'progression' && !this.earEngine.getChallenge()) this.earEngine.nextChallenge();
   }
 
-  private advanceEarChallenge(): void {
+  private switchTrainerMode(mode: TrainerMode): void {
     this.clearEarTimers();
-    const challenge = this.earEngine.nextChallenge();
-    this.earPanel.updateChallenge(challenge, this.earEngine.getStats());
-    this.playChallengeAudio(challenge);
+    this.trainerMode = mode;
+    this.earPanel.resetHint();
+    if (mode === 'sight') this.sightEngine.nextCard(performance.now());
+    else if (mode === 'progression') this.progEngine.nextChallenge();
+    else this.earEngine.setMode(mode as EarDrillMode);
+    this.earPanel.updateView(this.buildViewState(), this.defaultPromptFeedback(), 'neutral');
+    if (mode !== 'sight') this.playCurrentTrainerAudio();
   }
 
-  private playCurrentChallenge(): void {
+  private switchSightKind(kind: SightCardKind): void {
+    this.clearEarTimers();
+    this.sightEngine.setKind(kind, performance.now());
+    this.earPanel.resetHint();
+    this.earPanel.updateView(this.buildViewState(), 'Read the staff and play!', 'neutral');
+  }
+
+  private advanceTrainerChallenge(): void {
+    this.clearEarTimers();
+    this.earPanel.resetHint();
+    if (this.trainerMode === 'sight') this.sightEngine.nextCard(performance.now());
+    else if (this.trainerMode === 'progression') this.progEngine.nextChallenge();
+    else this.earEngine.nextChallenge();
+    this.earPanel.updateView(this.buildViewState(), this.defaultPromptFeedback(), 'neutral');
+    if (this.trainerMode !== 'sight') this.playCurrentTrainerAudio();
+  }
+
+  private defaultPromptFeedback(): string {
+    if (this.trainerMode === 'sight') return 'Read the Grand Staff note/triad and play it!';
+    if (this.trainerMode === 'progression') return 'Play each highlighted chord in the progression!';
+    if (this.trainerMode === 'scale') return 'Play the scale notes in order!';
+    return 'Listen & echo via MIDI, Mic, or Touch keys!';
+  }
+
+  private playCurrentTrainerAudio(): void {
+    this.clearEarTimers();
+    if (this.trainerMode === 'sight') {
+      const card = this.sightEngine.getCard();
+      if (card) for (const m of card.targetMidis) this.deps.synth.noteOn(m, 0.72, 0.9);
+      return;
+    }
+    if (this.trainerMode === 'progression') {
+      const prog = this.progEngine.getChallenge();
+      if (!prog) return;
+      prog.steps.forEach((step, idx) => {
+        const t = window.setTimeout(() => {
+          for (const m of step.targetMidis) this.deps.synth.noteOn(m, 0.65, 0.65);
+        }, idx * 620);
+        this.earPlayTimers.push(t);
+      });
+      return;
+    }
     const ch = this.earEngine.getChallenge();
-    if (ch) this.playChallengeAudio(ch);
+    if (ch) this.playEarChallengeAudio(ch);
   }
 
-  private playChallengeAudio(ch: EarChallenge): void {
-    this.clearEarTimers();
+  private playEarChallengeAudio(ch: EarChallenge): void {
     if (ch.mode === 'chord') {
-      for (const midi of ch.targetMidis) {
-        this.deps.synth.noteOn(midi, 0.72, 1.1);
-      }
+      for (const midi of ch.targetMidis) this.deps.synth.noteOn(midi, 0.72, 1.1);
       return;
     }
     const stepMs = ch.mode === 'scale' ? 280 : 480;
@@ -222,33 +267,78 @@ export class Phase4Coordinator {
     }
   }
 
+  private buildViewState(): TrainerViewState {
+    return {
+      mode: this.trainerMode,
+      earChallenge: this.earEngine.getChallenge(),
+      earStats: this.earEngine.getStats(),
+      sightCard: this.sightEngine.getCard(),
+      sightKind: this.sightEngine.getKind(),
+      sightMatchedMidis: this.sightEngine.getMatchedMidis(),
+      sightStats: this.sightEngine.getStats(),
+      progression: this.progEngine.getChallenge(),
+      progressionStats: this.progEngine.getStats(),
+    };
+  }
+
   // ===== FRAME LOOP & PROGRESS HOOKS =====
   public onFrameStep(dtSec: number, isActivePractice: boolean, activeInput: Set<number>, triggers: number[], nowMs: number): void {
     if (isActivePractice || this.earPanel.isVisible()) {
       const minuteLogged = this.progress.recordPracticeSeconds(dtSec);
       if (minuteLogged) {
-        const badges = this.progress.syncBadges(this.getExternalBadgeMetrics());
-        this.announceNewBadges(badges);
+        this.announceNewBadges(this.progress.syncBadges(this.getExternalBadgeMetrics()));
         void this.syncProgressToCloud();
       }
     }
 
-    if (this.earPanel.isVisible() && triggers.length > 0) {
-      const res = this.earEngine.evaluateInput(activeInput, triggers, nowMs);
+    if (!this.earPanel.isVisible() || triggers.length === 0) return;
+
+    if (this.trainerMode === 'sight') {
+      const res = this.sightEngine.evaluateInput(activeInput, triggers, nowMs);
       if (res.status === 'correct') {
-        this.earPanel.setFeedback(res.feedback, 'good', this.earEngine.getStats());
-        this.deps.hud.setMascotMood('happy');
-        const badges = this.progress.recordEarTrainerSolve();
-        this.announceNewBadges(badges);
-        void this.syncProgressToCloud();
-        this.earNextTimer = window.setTimeout(() => this.advanceEarChallenge(), 1100);
+        this.earPanel.setFeedback(res.feedback, 'good', { ...this.buildViewState(), sightMatchedMidis: res.matchedMidis });
+        this.onTrainerSolved(950);
       } else if (res.status === 'progress') {
-        this.earPanel.setFeedback(res.feedback, 'good', this.earEngine.getStats());
+        this.earPanel.setFeedback(res.feedback, 'good', { ...this.buildViewState(), sightMatchedMidis: res.matchedMidis });
       } else if (res.status === 'wrong') {
-        this.earPanel.setFeedback(res.feedback, 'bad', this.earEngine.getStats());
+        this.earPanel.setFeedback(res.feedback, 'bad', this.buildViewState());
         this.deps.hud.setMascotMood('oops');
       }
+      return;
     }
+
+    if (this.trainerMode === 'progression') {
+      const res = this.progEngine.evaluateInput(activeInput, triggers, nowMs);
+      if (res.status === 'correct') {
+        this.earPanel.setFeedback(res.feedback, 'good', this.buildViewState());
+        this.onTrainerSolved(1250);
+      } else if (res.status === 'chord_done' || res.status === 'progress') {
+        this.earPanel.setFeedback(res.feedback, 'good', this.buildViewState());
+        if (res.status === 'chord_done') this.deps.hud.setMascotMood('happy');
+      } else if (res.status === 'wrong') {
+        this.earPanel.setFeedback(res.feedback, 'bad', this.buildViewState());
+        this.deps.hud.setMascotMood('oops');
+      }
+      return;
+    }
+
+    const res = this.earEngine.evaluateInput(activeInput, triggers, nowMs);
+    if (res.status === 'correct') {
+      this.earPanel.setFeedback(res.feedback, 'good', this.buildViewState());
+      this.onTrainerSolved(1100);
+    } else if (res.status === 'progress') {
+      this.earPanel.setFeedback(res.feedback, 'good', this.buildViewState());
+    } else if (res.status === 'wrong') {
+      this.earPanel.setFeedback(res.feedback, 'bad', this.buildViewState());
+      this.deps.hud.setMascotMood('oops');
+    }
+  }
+
+  private onTrainerSolved(nextDelayMs: number): void {
+    this.deps.hud.setMascotMood('happy');
+    this.announceNewBadges(this.progress.recordEarTrainerSolve());
+    void this.syncProgressToCloud();
+    this.earNextTimer = window.setTimeout(() => this.advanceTrainerChallenge(), nextDelayMs);
   }
 
   public onSongFinished(stats: SessionStats): void {
