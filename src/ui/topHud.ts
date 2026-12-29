@@ -34,6 +34,7 @@ export interface HudCallbacks {
   onToggleMidi: () => void;
   onToggleEarTrainer: () => void;
   onToggleMetronome: () => void;
+  onToggleSustain: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -100,6 +101,7 @@ export class TopHud {
           <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff Sight-Reading View">${ICONS.staff}</button>
           <button class="icon-btn elastic" id="btnEarTrainer" title="Ear-Trainer, Sight-Reading Quiz &amp; Chord Drills">${ICONS.ear}</button>
           <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome, 4-Beat Count-In &amp; Piano Voice">${ICONS.metronome}<span class="metro-dot"></span></button>
+          <button class="icon-btn sustain-btn elastic" id="btnSustain" title="Sustain Pedal (Tap or Hold Shift / MIDI CC64)" aria-pressed="false">${ICONS.pedal}<span class="sustain-led"></span></button>
           <button class="midi-chip elastic" id="btnMidi" title="USB / Bluetooth MIDI Piano Input">
             ${ICONS.midi}<span id="midiChipLabel">MIDI</span><span class="sustain-dot" title="Sustain Pedal Active"></span>
           </button>
@@ -236,8 +238,12 @@ export class TopHud {
   }
 
   public setMidiSustain(down: boolean): void {
-    const btn = this.root.querySelector('#btnMidi');
-    if (btn) btn.classList.toggle('sustain-on', down);
+    this.root.querySelector('#btnMidi')?.classList.toggle('sustain-on', down);
+    const ped = this.root.querySelector('#btnSustain');
+    if (ped) {
+      ped.classList.toggle('sustain-on', down);
+      ped.setAttribute('aria-pressed', String(down));
+    }
   }
 
   public setProfileSignedIn(signedIn: boolean, displayName?: string): void {
@@ -297,6 +303,7 @@ export class TopHud {
     this.root.querySelector('#btnStaffToggle')?.addEventListener('click', () => this.callbacks.onToggleStaff());
     this.root.querySelector('#btnEarTrainer')?.addEventListener('click', () => this.callbacks.onToggleEarTrainer());
     this.root.querySelector('#btnMetronome')?.addEventListener('click', () => this.callbacks.onToggleMetronome());
+    this.root.querySelector('#btnSustain')?.addEventListener('click', () => this.callbacks.onToggleSustain());
     this.root.querySelector('#btnMidi')?.addEventListener('click', () => this.callbacks.onToggleMidi());
     this.root.querySelector('#btnMic')?.addEventListener('click', () => this.callbacks.onToggleMic());
     this.root.querySelector('#btnCalibrate')?.addEventListener('click', () => this.callbacks.onCalibrate());

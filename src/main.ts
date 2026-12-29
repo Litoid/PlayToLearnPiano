@@ -6,6 +6,7 @@ import './styles/profile.css';
 import './styles/phase3.css';
 import './styles/phase4.css';
 import './styles/phase5.css';
+import './styles/phase6.css';
 
 import { AcousticMicDetector, type MicLiveTelemetry } from './audio/micDetector';
 import { PianoSynth } from './audio/pianoSynth';
@@ -81,7 +82,7 @@ class PianatorApp {
       onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'),
       onToggleZoomMode: () => this.applyZoom('toggle'), onToggleStaff: () => this.phase3.toggleStaff(),
       onToggleMidi: () => void this.phase4.toggleMidiPopover(), onToggleEarTrainer: () => this.phase4.toggleEarTrainer(),
-      onToggleMetronome: () => this.phase5.togglePopover(),
+      onToggleMetronome: () => this.phase5.togglePopover(), onToggleSustain: () => this.synth.setSustain(!this.synth.isSustainDown()),
       onToggleMic: () => void this.toggleMic(), onCalibrate: () => void this.openCalibration(),
       onToggleMute: () => this.toggleMute(), onToggleFullscreen: () => void this.handleFullscreenToggle(),
       onOpenLegend: () => this.overlays.legendModal.open(), onOpenProfile: () => this.overlays.profileModal.open(),
@@ -135,9 +136,10 @@ class PianatorApp {
       root, stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, cloud: this.cloud,
       onMidiNoteOn: (m, v) => this.handleMidiPress(m, v), onMidiNoteOff: (m) => this.handleMidiRelease(m),
       onPauseSong: () => this.pausePlayback(),
+      onSightQuizResult: (ms, triad, ok, midis) => { this.phase5.analytics.recordSightSample(ms, triad, ok); for (const m of midis) this.phase5.analytics.recordNoteOutcome(m, ok); },
     });
     this.phase5 = new Phase5Coordinator({
-      root, stageShell: q('#stageShell'), synth: this.synth, hud: this.hud,
+      root, stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, progress: this.phase4.progress,
       getSongBpm: () => this.currentSong.bpm, getSpeed: () => this.session.speed,
       onCountInComplete: () => this.beginActivePlayback(),
     });
@@ -337,7 +339,7 @@ class PianatorApp {
     };
     window.addEventListener('resize', onViewport);
     document.addEventListener('fullscreenchange', onViewport);
-    bindDesktopKeyboard({ isEnabled: () => this.view === 'play', onTogglePlay: () => void this.togglePlay(), onPress: (m) => this.handleManualPress(m), onRelease: (m) => this.handleManualRelease(m) });
+    bindDesktopKeyboard({ isEnabled: () => this.view === 'play', onTogglePlay: () => void this.togglePlay(), onPress: (m) => this.handleManualPress(m), onRelease: (m) => this.handleManualRelease(m), onSustainChange: (d) => this.synth.setSustain(d) });
   }
 
   // ===== 60FPS MAIN LOOP =====
@@ -355,8 +357,8 @@ class PianatorApp {
       const expectedMidis = step.waitingForNotes.map((n) => n.midi);
       this.mic.setDetectionHints(expectedMidis, this.difficulty === 'hard' || expectedMidis.length > 1);
 
-      for (const hit of step.matchedNotes) { this.canvasView.triggerHitEffect(hit, this.session.stats.lastJudgment?.toUpperCase()); this.hud.setMascotMood('happy'); }
-      for (const wrong of step.wrongMidis) { this.canvasView.triggerWrongEffect(wrong); this.hud.setMascotMood('oops'); }
+      for (const hit of step.matchedNotes) { this.canvasView.triggerHitEffect(hit, this.session.stats.lastJudgment?.toUpperCase()); this.hud.setMascotMood('happy'); this.phase5.analytics.recordNoteOutcome(hit.midi, true); }
+      for (const wrong of step.wrongMidis) { this.canvasView.triggerWrongEffect(wrong); this.hud.setMascotMood('oops'); this.phase5.analytics.recordNoteOutcome(wrong, false); }
 
       this.phase3.onFrameStep(step, activeInput, nowMs);
       this.phase4.onFrameStep(dtSec, this.session.isPlaying || this.recorder.isRecording, activeInput, triggers, nowMs);
@@ -366,6 +368,7 @@ class PianatorApp {
         this.hud.setMascotMood('happy');
         this.phase3.onSongFinished();
         this.phase4.onSongFinished(this.session.stats);
+        this.phase5.recordSongMastery(this.currentSong, this.session.stats, this.difficulty);
         void this.cloud.recordCompletedSong(this.currentSong, this.session.stats, this.difficulty);
       }
 

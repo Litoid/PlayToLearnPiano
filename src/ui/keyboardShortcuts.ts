@@ -12,6 +12,7 @@ export function bindDesktopKeyboard(handlers: {
   onTogglePlay: () => void;
   onPress: (midi: number) => void;
   onRelease: (midi: number) => void;
+  onSustainChange?: (down: boolean) => void;
 }): void {
   window.addEventListener('keydown', (e) => {
     if (!handlers.isEnabled() || e.repeat) return;
@@ -21,11 +22,19 @@ export function bindDesktopKeyboard(handlers: {
       handlers.onTogglePlay();
       return;
     }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      handlers.onSustainChange?.(true);
+      return;
+    }
     const midi = KEY_TO_MIDI[e.key.toLowerCase()];
     if (midi !== undefined) handlers.onPress(midi);
   });
 
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      handlers.onSustainChange?.(false);
+      return;
+    }
     const midi = KEY_TO_MIDI[e.key.toLowerCase()];
     if (midi !== undefined) handlers.onRelease(midi);
   });
