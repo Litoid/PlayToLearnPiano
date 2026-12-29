@@ -1,0 +1,20 @@
+{
+  "name": "Pianator: Play To Learn",
+  "short_name": "Pianator",
+  "description": "Offline-first piano learning studio with falling notes, live Grand Staff sight-reading, Smart Practice Coach, and 37+ classical and folk songs.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#070a12",
+  "theme_color": "#0b0e17",
+  "categories": ["music", "education", "games"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

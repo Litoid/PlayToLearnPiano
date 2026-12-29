@@ -7,6 +7,7 @@ export class TimelineBar {
   private fillEl: HTMLElement;
   private handleEl: HTMLElement;
   private sectionsEl: HTMLElement;
+  private loopEl: HTMLElement;
   private timeEl: HTMLElement;
   private duration = 10;
   private dragging = false;
@@ -18,12 +19,14 @@ export class TimelineBar {
     this.container.innerHTML = `
       <div class="timeline-track" role="slider" aria-label="Song Timeline">
         <div class="timeline-fill"></div>
+        <div class="timeline-loop-band hidden"></div>
         <div class="timeline-sections"></div>
         <div class="timeline-handle"></div>
       </div>
       <span class="timeline-clock">0:00 / 0:00</span>
     `;
     this.fillEl = container.querySelector('.timeline-fill') as HTMLElement;
+    this.loopEl = container.querySelector('.timeline-loop-band') as HTMLElement;
     this.handleEl = container.querySelector('.timeline-handle') as HTMLElement;
     this.sectionsEl = container.querySelector('.timeline-sections') as HTMLElement;
     this.timeEl = container.querySelector('.timeline-clock') as HTMLElement;
@@ -32,6 +35,7 @@ export class TimelineBar {
 
   public configure(duration: number, sections: SongSection[], _notes: SongNote[]): void {
     this.duration = Math.max(1, duration);
+    this.setLoopRange(null);
     this.sectionsEl.innerHTML = sections
       .map((sec) => {
         const pct = Math.max(0, Math.min(98, (sec.startTime / this.duration) * 100));
@@ -39,6 +43,18 @@ export class TimelineBar {
       })
       .join('');
     this.update(0);
+  }
+
+  public setLoopRange(range: { startTime: number; endTime: number } | null): void {
+    if (!range) {
+      this.loopEl.classList.add('hidden');
+      return;
+    }
+    const leftPct = Math.max(0, Math.min(100, (range.startTime / this.duration) * 100));
+    const rightPct = Math.max(leftPct + 1, Math.min(100, (range.endTime / this.duration) * 100));
+    this.loopEl.style.left = `${leftPct.toFixed(2)}%`;
+    this.loopEl.style.width = `${(rightPct - leftPct).toFixed(2)}%`;
+    this.loopEl.classList.remove('hidden');
   }
 
   public update(playheadSec: number): void {

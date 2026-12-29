@@ -1,4 +1,4 @@
-# made by alienGraphs | GitHub Actions workflow to build and upload downloadable Pianator Android APK
+# made by alienGraphs | GitHub Actions workflow to build debug APK and optional signed release APK/AAB
 name: Build Pianator Android APK
 
 on:
@@ -38,12 +38,41 @@ jobs:
           npm run audit
           npm test
 
-      - name: Build web bundle and Android APK
+      - name: Decode optional Android release keystore
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${KEYSTORE_B64}" ]; then
+            KS_FILE="${RUNNER_TEMP}/pianator-release.jks"
+            printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${KS_FILE}"
+            echo "path=${KS_FILE}" >> "${GITHUB_OUTPUT}"
+            echo "enabled=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "enabled=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Build web bundle and Android APK/AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash scripts/build-apk.sh
 
-      - name: Upload downloadable APK artifact
+      - name: Upload downloadable Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: pianator-play-to-learn-apk
           path: dist/pianator-play-to-learn-debug.apk
+          retention-days: 30
+
+      - name: Upload signed Release APK & AAB artifacts
+        if: steps.keystore.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pianator-play-to-learn-release-signed
+          path: |
+            dist/pianator-play-to-learn-release.apk
+            dist/pianator-play-to-learn-release.aab
           retention-days: 30

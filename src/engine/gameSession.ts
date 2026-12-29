@@ -18,7 +18,9 @@ const FLOW_MISS_PAST = 0.31;
 export interface SessionStepResult {
   waitingForNotes: SongNote[];
   matchedNotes: SongNote[];
+  missedNotes: SongNote[];
   wrongMidis: number[];
+  lastWaitMs: number;
   finished: boolean;
 }
 
@@ -95,6 +97,25 @@ export class PianoGameSession {
     }
   }
 
+  public resetRangeForLoop(startTime: number, endTime: number): void {
+    const leadInStart = Math.max(-1.1, startTime - 0.85);
+    this.playhead = leadInStart;
+    this.isFrozenWaiting = false;
+    this.waitStartMs = null;
+    this.waitingMatchedIds.clear();
+    for (const s of this.noteStates) {
+      if (s.note.startTime < startTime - 0.04) {
+        s.status = 'hit';
+      } else if (s.note.startTime <= endTime + 0.05) {
+        s.status = 'upcoming';
+        s.matchedAt = undefined;
+        s.judgment = undefined;
+      } else {
+        s.status = 'upcoming';
+      }
+    }
+  }
+
   public getActiveWrongKeys(nowMs: number): Set<number> {
     const out = new Set<number>();
     for (const [midi, until] of this.wrongKeyFlashUntil.entries()) {
@@ -107,10 +128,11 @@ export class PianoGameSession {
   // ===== FRAME UPDATE =====
   public tick(dtSec: number, activeMidis: Set<number>, newlyTriggered: number[], nowMs: number): SessionStepResult {
     const matchedNotes: SongNote[] = [];
+    const missedNotes: SongNote[] = [];
     const wrongMidis: number[] = [];
 
     if (!this.isPlaying || this.mode === 'free') {
-      return { waitingForNotes: [], matchedNotes, wrongMidis, finished: false };
+      return { waitingForNotes: [], matchedNotes, missedNotes, wrongMidis, lastWaitMs: 0, finished: false };
     }
 
     if (this.mode === 'wait') {
@@ -127,7 +149,9 @@ export class PianoGameSession {
     nowMs: number
   ): SessionStepResult {
     const matchedNotes: SongNote[] = [];
+    const missedNotes: SongNote[] = [];
     const wrongMidis: number[] = [];
+    let lastWaitMs = 0;
 
     const nextPending = this.noteStates.find((s) => s.status === 'upcoming' || s.status === 'waiting');
     if (!nextPending) {
@@ -136,7 +160,9 @@ export class PianoGameSession {
       return {
         waitingForNotes: [],
         matchedNotes,
+        missedNotes,
         wrongMidis,
+        lastWaitMs,
         finished: this.playhead >= this.duration,
       };
     }
@@ -153,7 +179,7 @@ export class PianoGameSession {
       this.playhead = nextPlayhead;
       this.isFrozenWaiting = false;
       this.waitStartMs = null;
-      return { waitingForNotes: [], matchedNotes, wrongMidis, finished: false };
+      return { waitingForNotes: [], matchedNotes, missedNotes, wrongMidis, lastWaitMs, finished: false };
     }
 
     // Freeze right at the cluster hit line until all required keys are matched
@@ -183,6 +209,7 @@ export class PianoGameSession {
     const allMatched = cluster.every((c) => this.waitingMatchedIds.has(c.note.id));
     if (allMatched) {
       const waitMs = Math.max(0, nowMs - (this.waitStartMs ?? nowMs));
+      lastWaitMs = waitMs;
       this.hesitationSamples.push(waitMs);
       const judgment: HitJudgment = waitMs < 450 ? 'perfect' : waitMs < 1300 ? 'good' : 'recovered';
       const basePoints = judgment === 'perfect' ? 100 : judgment === 'good' ? 80 : 60;
@@ -210,7 +237,9 @@ export class PianoGameSession {
     return {
       waitingForNotes: allMatched ? [] : cluster.map((c) => c.note),
       matchedNotes,
+      missedNotes,
       wrongMidis,
+      lastWaitMs,
       finished: false,
     };
   }
@@ -218,6 +247,7 @@ export class PianoGameSession {
   // ===== FLOW MODE (GUITAR HERO RHYTHM) =====
   private tickFlowMode(dtSec: number, newlyTriggered: number[], nowMs: number): SessionStepResult {
     const matchedNotes: SongNote[] = [];
+    const missedNotes: SongNote[] = [];
     const wrongMidis: number[] = [];
 
     this.isFrozenWaiting = false;
@@ -260,6 +290,7 @@ export class PianoGameSession {
       if (s.status === 'upcoming' && this.playhead - s.note.startTime > FLOW_MISS_PAST) {
         s.status = 'missed';
         s.judgment = 'miss';
+        missedNotes.push(s.note);
         this.stats.misses += 1;
         this.stats.streak = 0;
         this.recordJudgment('miss', nowMs);
@@ -270,7 +301,9 @@ export class PianoGameSession {
     return {
       waitingForNotes: [],
       matchedNotes,
+      missedNotes,
       wrongMidis,
+      lastWaitMs: 0,
       finished: this.playhead >= this.duration,
     };
   }

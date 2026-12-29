@@ -6,7 +6,7 @@ import path from 'node:path';
 const MAX_LINES = 400;
 const ROOT = process.cwd();
 const SCAN_DIRS = ['src', 'tests', 'scripts'];
-const ROOT_FILES = ['server.js', 'index.html', 'public/favicon.svg'];
+const ROOT_FILES = ['server.js', 'index.html', 'public/favicon.svg', 'public/sw.js'];
 const ALLOWED_EXTS = new Set(['.ts', '.js', '.mjs', '.css', '.html', '.svg']);
 
 // ===== FILE COLLECTOR =====
