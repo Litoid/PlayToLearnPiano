@@ -35,6 +35,7 @@ export interface HudCallbacks {
   onToggleEarTrainer: () => void;
   onToggleMetronome: () => void;
   onToggleSustain: () => void;
+  onOpenWarmup?: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -52,10 +53,12 @@ export class TopHud {
     this.root.innerHTML = `
       <div class="hud-row">
         <div class="hud-group brand-group">
-          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 28)}</div>
-          <button class="song-chip elastic" id="btnLibrary" title="Choose Song">
-            <span class="btn-ic">${ICONS.library}</span>
-            <span class="song-chip-text" id="songTitleLabel">Loading...</span>
+          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 30)}</div>
+          <button class="icon-btn library-btn elastic" id="btnLibrary" title="Score Library" aria-label="Score Library">
+            ${ICONS.library}
+          </button>
+          <button class="icon-btn warmup-btn elastic" id="btnWarmup" title="3-Minute Daily Warmup" aria-label="Daily Warmup">
+            ${ICONS.flame}
           </button>
         </div>
 
@@ -67,23 +70,11 @@ export class TopHud {
             <button class="seg-btn elastic" data-mode="flow">Flow</button>
             <button class="seg-btn elastic" data-mode="free">Free</button>
           </div>
-        </div>
-
-        <div class="hud-group practice-group" id="practiceControls">
-          <div class="seg-control compact" id="diffControl" title="Difficulty">
-            <button class="seg-btn elastic" data-diff="easy">E</button>
-            <button class="seg-btn active elastic" data-diff="medium">M</button>
-            <button class="seg-btn elastic" data-diff="hard">H</button>
-          </div>
           <div class="seg-control compact" id="handControl" title="Hands">
             <button class="seg-btn hand-l elastic" data-hand="L">L</button>
             <button class="seg-btn active elastic" data-hand="both">L+R</button>
             <button class="seg-btn hand-r elastic" data-hand="R">R</button>
           </div>
-          <label class="speed-pill" title="Playback Speed">
-            <span id="speedLabel">100%</span>
-            <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
-          </label>
         </div>
 
         <div class="hud-group free-group hidden" id="freeControls">
@@ -116,12 +107,23 @@ export class TopHud {
 
       <div class="timeline-row" id="timelineSlotWrap">
         <div class="timeline-inner" id="timelineSlot"></div>
-        <div class="stats-pill" id="statsPill">
-          <span id="statScore">0</span>
-          <span class="sep">•</span>
-          <span id="statAcc">100%</span>
-          <span class="sep">•</span>
-          <span id="statStreak">🔥0</span>
+        <div class="timeline-right-controls" id="practiceControls">
+          <label class="speed-pill" title="Playback Speed">
+            <span id="speedLabel">100%</span>
+            <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
+          </label>
+          <div class="seg-control compact diff-control" id="diffControl" title="Difficulty">
+            <button class="seg-btn elastic" data-diff="easy">Easy</button>
+            <button class="seg-btn active elastic" data-diff="medium">Med</button>
+            <button class="seg-btn elastic" data-diff="hard">Hard</button>
+          </div>
+          <div class="stats-pill" id="statsPill">
+            <span id="statScore">0</span>
+            <span class="sep">•</span>
+            <span id="statAcc">100%</span>
+            <span class="sep">•</span>
+            <span id="statStreak">🔥0</span>
+          </div>
         </div>
       </div>
 
@@ -140,12 +142,16 @@ export class TopHud {
 
   public setMascotMood(mood: MascotMood): void {
     const slot = this.root.querySelector('#mascotSlot');
-    if (slot) slot.innerHTML = renderMascotSvg(mood, 28);
+    if (slot) slot.innerHTML = renderMascotSvg(mood, 30);
   }
 
   public setSongTitle(title: string): void {
-    const el = this.root.querySelector('#songTitleLabel');
-    if (el) el.textContent = title;
+    const btn = this.root.querySelector('#btnLibrary') as HTMLElement | null;
+    if (btn) btn.title = `Score Library — ${title}`;
+  }
+
+  public setWarmupActive(active: boolean): void {
+    this.root.querySelector('#btnWarmup')?.classList.toggle('warmup-on', active);
   }
 
   public setPlaying(playing: boolean): void {
@@ -297,6 +303,7 @@ export class TopHud {
     this.root.querySelector('#btnPlayPause')?.addEventListener('click', () => this.callbacks.onTogglePlay());
     this.root.querySelector('#btnRestart')?.addEventListener('click', () => this.callbacks.onRestart());
     this.root.querySelector('#btnLibrary')?.addEventListener('click', () => this.callbacks.onOpenLibrary());
+    this.root.querySelector('#btnWarmup')?.addEventListener('click', () => this.callbacks.onOpenWarmup?.());
     this.root.querySelector('#btnZoomIn')?.addEventListener('click', () => this.callbacks.onZoomIn());
     this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
     this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());

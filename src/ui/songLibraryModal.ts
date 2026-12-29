@@ -1,10 +1,26 @@
-// made by alienGraphs | Searchable public-domain song library, MIDI/MusicXML import, and custom recordings drawer
+// made by alienGraphs | Searchable song library with 1-3 mastery stars, smart filters, full-row click, and MIDI/XML import
 import { ICONS } from '../assets/mascot';
 import type { SongCatalog } from '../data/songCatalog';
 import { parseMidiFile } from '../importers/midiImporter';
 import { parseMusicXml } from '../importers/musicXmlImporter';
+import {
+  filterSongsByMastery,
+  pickWeakestSong,
+  renderStarPips,
+  resolveSongMastery,
+  type MasteryFilter,
+} from '../progress/libraryFilter';
+import type { SongMasteryRecord } from '../progress/practiceAnalytics';
 import type { SongScoreRecord } from '../types/cloud';
 import type { SongCategory, SongTrack } from '../types/piano';
+
+// ===== MASTERY FILTER OPTIONS =====
+const MASTERY_FILTERS: Array<{ id: MasteryFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'unplayed', label: 'Unplayed' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'mastered', label: '3★ Mastered' },
+];
 
 // ===== SONG LIBRARY MODAL =====
 export class SongLibraryModal {
@@ -13,7 +29,9 @@ export class SongLibraryModal {
   private currentSongId = '';
   private query = '';
   private category: SongCategory | 'All' = 'All';
+  private masteryFilter: MasteryFilter = 'all';
   private scores = new Map<string, SongScoreRecord>();
+  private masteryMap: Record<string, SongMasteryRecord> = {};
   private importError: string | null = null;
 
   private onSelect: (song: SongTrack) => void;
@@ -50,6 +68,11 @@ export class SongLibraryModal {
     if (!this.overlay.classList.contains('hidden')) this.render();
   }
 
+  public setMastery(masteryMap: Record<string, SongMasteryRecord>): void {
+    this.masteryMap = masteryMap;
+    if (!this.overlay.classList.contains('hidden')) this.render();
+  }
+
   public open(currentSongId: string): void {
     this.currentSongId = currentSongId;
     this.importError = null;
@@ -83,17 +106,35 @@ export class SongLibraryModal {
     }
   }
 
+  private selectSongById(id: string): void {
+    const song = this.catalog.getById(id);
+    if (!song) return;
+    this.onSelect(song);
+    this.close();
+  }
+
+  // ===== RENDER =====
   private render(): void {
     const categories: Array<SongCategory | 'All'> = ['All', 'Classical', 'Folk', 'Drills', 'My Recordings'];
-    const songs = this.catalog.search(this.query, this.category);
+    const allSongs = this.catalog.getAll();
+    const categoryMatches = this.catalog.search(this.query, this.category);
+    const songs = filterSongsByMastery(categoryMatches, this.masteryFilter, this.masteryMap, this.scores);
+    const weakest = pickWeakestSong(allSongs, this.masteryMap, this.scores);
 
     this.overlay.innerHTML = `
       <div class="modal-card library-modal">
         <div class="modal-header">
           <h2>Score Library (${songs.length})</h2>
           <div class="library-header-actions">
+            ${
+              weakest
+                ? `<button class="pill-btn weakest-btn elastic" data-action="weakest" title="Jump straight into ${this.escapeHtml(weakest.title)}">
+                    <span>⚡ Practice Weakest</span>
+                  </button>`
+                : ''
+            }
             <label class="pill-btn accent elastic" title="Import MIDI or MusicXML">
-              ${ICONS.upload}<span>Import .mid/.xml</span>
+              ${ICONS.upload}<span>Import</span>
               <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
             </label>
             <button class="icon-btn elastic" data-action="close" aria-label="Close">${ICONS.close}</button>
@@ -103,7 +144,7 @@ export class SongLibraryModal {
           <input
             type="search"
             class="search-input"
-            placeholder="Search 30+ songs, composers, keys..."
+            placeholder="Search 37+ songs, composers, keys..."
             value="${this.escapeHtml(this.query)}"
           />
           <div class="chip-row">
@@ -114,22 +155,33 @@ export class SongLibraryModal {
               )
               .join('')}
           </div>
+          <div class="chip-row mastery-chip-row" role="group" aria-label="Mastery Filter">
+            ${MASTERY_FILTERS.map(
+              (f) =>
+                `<button class="chip-btn mastery-chip elastic ${this.masteryFilter === f.id ? 'active' : ''}" data-mastery="${f.id}">${f.label}</button>`
+            ).join('')}
+          </div>
           ${this.importError ? `<div class="profile-alert" role="alert">${this.escapeHtml(this.importError)}</div>` : ''}
         </div>
         <div class="song-list">
           ${
             songs.length === 0
-              ? `<div class="empty-state">No scores match "${this.escapeHtml(this.query)}". Import a .mid/.xml file or record in Free Mode!</div>`
+              ? `<div class="empty-state">No scores match this filter. Try switching filter pills or import a .mid/.xml file!</div>`
               : songs
                   .map((s) => {
-                    const best = this.scores.get(s.id);
-                    const badge = best
-                      ? `<span class="song-best-badge">★ ${best.bestAccuracy}% • ${best.bestScore}</span>`
-                      : '';
+                    const m = resolveSongMastery(s.id, this.masteryMap, this.scores);
+                    const accBadge =
+                      m.bestAccuracy !== null
+                        ? `<span class="song-best-badge">${m.bestAccuracy}% best</span>`
+                        : '<span class="song-unplayed-tag">New</span>';
                     return `
-              <div class="song-row ${s.id === this.currentSongId ? 'selected' : ''}" data-song-id="${s.id}">
+              <div class="song-row clickable ${s.id === this.currentSongId ? 'selected' : ''}" data-song-id="${s.id}" role="button" tabindex="0">
                 <div class="song-meta">
-                  <div class="song-title">${this.escapeHtml(s.title)}${badge}</div>
+                  <div class="song-title-line">
+                    <span class="song-title">${this.escapeHtml(s.title)}</span>
+                    ${renderStarPips(m.stars)}
+                    ${accBadge}
+                  </div>
                   <div class="song-sub">${this.escapeHtml(s.composer)} • ${s.keySignature} • ${s.bpm} BPM • ${s.notes.length} notes</div>
                 </div>
                 <div class="song-actions">
@@ -149,7 +201,15 @@ export class SongLibraryModal {
       </div>
     `;
 
+    this.bindEvents(weakest);
+  }
+
+  private bindEvents(weakest: SongTrack | null): void {
     this.overlay.querySelector('[data-action="close"]')?.addEventListener('click', () => this.close());
+    this.overlay.querySelector('[data-action="weakest"]')?.addEventListener('click', () => {
+      if (weakest) this.selectSongById(weakest.id);
+    });
+
     const fileInput = this.overlay.querySelector('#scoreImportInput') as HTMLInputElement | null;
     fileInput?.addEventListener('change', () => {
       const f = fileInput.files?.[0];
@@ -174,19 +234,31 @@ export class SongLibraryModal {
       });
     });
 
-    this.overlay.querySelectorAll('[data-play]').forEach((btn) => {
+    this.overlay.querySelectorAll('[data-mastery]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.play!;
-        const song = this.catalog.getById(id);
-        if (song) {
-          this.onSelect(song);
-          this.close();
+        this.masteryFilter = (btn as HTMLElement).dataset.mastery as MasteryFilter;
+        this.render();
+      });
+    });
+
+    this.overlay.querySelectorAll<HTMLElement>('.song-row[data-song-id]').forEach((row) => {
+      const id = row.dataset.songId!;
+      row.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-edit]') || target?.closest('[data-del]')) return;
+        this.selectSongById(id);
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.selectSongById(id);
         }
       });
     });
 
     this.overlay.querySelectorAll('[data-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const id = (btn as HTMLElement).dataset.edit!;
         const song = this.catalog.getById(id);
         if (song) {
@@ -197,7 +269,8 @@ export class SongLibraryModal {
     });
 
     this.overlay.querySelectorAll('[data-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const id = (btn as HTMLElement).dataset.del!;
         this.onDeleteCustom(id);
         this.render();

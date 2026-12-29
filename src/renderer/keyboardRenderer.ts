@@ -99,13 +99,5 @@ function drawKey(
       ctx.fillText(txt, cx, y + h - 6);
     }
   }
-
-  if (waitingNote) {
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `900 ${Math.min(12, Math.max(9, Math.floor(k.width * 0.55)))}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(String(waitingNote.finger), cx, y + 5);
-  }
   ctx.restore();
 }

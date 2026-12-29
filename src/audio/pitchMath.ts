@@ -202,7 +202,7 @@ export function detectPolyphonicMidis(
     const n3 = Math.max(0, db3 - floorDb);
 
     let score = n1 * 0.64 + n2 * 0.24 + n3 * 0.12;
-    if (expectedSet.has(midi)) score *= 1.12;
+    if (expectedSet.has(midi)) score *= 1.22;
     scores.push({ midi, score });
   }
 
@@ -210,15 +210,17 @@ export function detectPolyphonicMidis(
   if (scores.length === 0) return [];
 
   const topScore = scores[0].score;
-  const threshold = Math.max(12, topScore * 0.65);
+  const baseThreshold = Math.max(10, topScore * 0.42);
+  const expectedThreshold = Math.max(9, topScore * 0.34);
   const picked: number[] = [];
 
   for (const item of scores) {
-    if (item.score < threshold || picked.length >= 4) break;
+    const req = expectedSet.has(item.midi) ? expectedThreshold : baseThreshold;
+    if (item.score < req || picked.length >= 5) continue;
     const isOctaveGhost = picked.some(
-      (p) => (item.midi - p === 12 || item.midi - p === 19) && !expectedSet.has(item.midi) && item.score < topScore * 0.88
+      (p) => (item.midi - p === 12 || item.midi - p === 19) && !expectedSet.has(item.midi) && item.score < topScore * 0.62
     );
-    const isAdjacentLeak = picked.some((p) => Math.abs(item.midi - p) === 1);
+    const isAdjacentLeak = picked.some((p) => Math.abs(item.midi - p) === 1 && !expectedSet.has(item.midi));
     if (!isOctaveGhost && !isAdjacentLeak) picked.push(item.midi);
   }
   return picked.sort((a, b) => a - b);

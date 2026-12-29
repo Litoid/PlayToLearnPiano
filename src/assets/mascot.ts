@@ -78,4 +78,5 @@ export const ICONS = {
   ear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 3.2-1.8 4.4-2.8 5.8-.7 1-.9 2.2-1.8 3.2A3 3 0 0 1 8 17"/><path d="M10 10a2.5 2.5 0 0 1 5 0c0 1.4-1.2 2-1.8 3"/></svg>`,
   metronome: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14L15.5 4h-7L5 20Z"/><line x1="12" y1="16" x2="17" y2="7"/><circle cx="15" cy="10.5" r="1.4" fill="currentColor"/></svg>`,
   pedal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="15" rx="4"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="5" y1="21" x2="19" y2="21"/></svg>`,
+  flame: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.5 3 4.5 4.8 4.5 9a4.5 4.5 0 1 1-9 0c0-2.1 1-3.8 2.2-5.2.3 1.4 1.1 2.2 2.3 2.2 0-2.3-.5-4.1 0-6Z"/></svg>`,
 } as const;
