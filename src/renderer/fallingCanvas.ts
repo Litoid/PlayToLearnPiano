@@ -67,7 +67,7 @@ export class FallingPianoCanvas {
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.keyHeight = Math.max(92, Math.min(154, Math.round(this.height * 0.36)));
+    this.keyHeight = Math.max(68, Math.min(112, Math.round(this.height * 0.26)));
     this.hitLineY = this.height - this.keyHeight;
   }
 

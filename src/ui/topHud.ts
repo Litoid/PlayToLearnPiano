@@ -53,7 +53,7 @@ export class TopHud {
     this.root.innerHTML = `
       <div class="hud-row">
         <div class="hud-group brand-group">
-          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 30)}</div>
+          <div class="mascot-slot" id="mascotSlot" aria-hidden="true">${renderMascotSvg('idle', 30, false)}</div>
           <button class="icon-btn library-btn elastic" id="btnLibrary" title="Score Library" aria-label="Score Library">
             ${ICONS.library}
           </button>
@@ -70,11 +70,6 @@ export class TopHud {
             <button class="seg-btn elastic" data-mode="flow">Flow</button>
             <button class="seg-btn elastic" data-mode="free">Free</button>
           </div>
-          <div class="seg-control compact" id="handControl" title="Hands">
-            <button class="seg-btn hand-l elastic" data-hand="L">L</button>
-            <button class="seg-btn active elastic" data-hand="both">L+R</button>
-            <button class="seg-btn hand-r elastic" data-hand="R">R</button>
-          </div>
         </div>
 
         <div class="hud-group free-group hidden" id="freeControls">
@@ -84,24 +79,12 @@ export class TopHud {
         </div>
 
         <div class="hud-group io-group">
-          <div class="seg-control compact" title="Keyboard Zoom (Auto / Full 88 Keys)">
-            <button class="seg-btn elastic" id="btnZoomOut" aria-label="Zoom Out">−</button>
-            <button class="seg-btn active elastic" id="btnZoomMode">Auto</button>
-            <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
-          </div>
-          <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff Sight-Reading View">${ICONS.staff}</button>
-          <button class="icon-btn elastic" id="btnEarTrainer" title="Ear-Trainer, Sight-Reading Quiz &amp; Chord Drills">${ICONS.ear}</button>
-          <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome, 4-Beat Count-In &amp; Piano Voice">${ICONS.metronome}<span class="metro-dot"></span></button>
-          <button class="icon-btn sustain-btn elastic" id="btnSustain" title="Sustain Pedal (Tap or Hold Shift / MIDI CC64)" aria-pressed="false">${ICONS.pedal}<span class="sustain-led"></span></button>
-          <button class="midi-chip elastic" id="btnMidi" title="USB / Bluetooth MIDI Piano Input">
-            ${ICONS.midi}<span id="midiChipLabel">MIDI</span><span class="sustain-dot" title="Sustain Pedal Active"></span>
-          </button>
+          <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff">${ICONS.staff}</button>
+          <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome &amp; Piano Tone">${ICONS.metronome}<span class="metro-dot"></span></button>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
-          <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Upright Piano">${ICONS.tune}</button>
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
           <button class="icon-btn elastic" id="btnFullscreen" title="Fullscreen Mode">${ICONS.fullscreen}</button>
-          <button class="icon-btn elastic" id="btnLegend" title="Finger Color Guide">${ICONS.info}</button>
-          <button class="icon-btn elastic" id="btnProfile" title="Profile & Cloud Sync">${ICONS.user}</button>
+          <button class="icon-btn settings-btn elastic" id="btnProfile" title="Settings, Tools &amp; Profile" aria-label="Settings &amp; Profile">${ICONS.settings}</button>
         </div>
       </div>
 
@@ -112,6 +95,11 @@ export class TopHud {
             <span id="speedLabel">100%</span>
             <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
           </label>
+          <div class="seg-control compact hand-control" id="handControl" title="Hands">
+            <button class="seg-btn hand-l elastic" data-hand="L">L</button>
+            <button class="seg-btn active elastic" data-hand="both">L+R</button>
+            <button class="seg-btn hand-r elastic" data-hand="R">R</button>
+          </div>
           <div class="seg-control compact diff-control" id="diffControl" title="Difficulty">
             <button class="seg-btn elastic" data-diff="easy">Easy</button>
             <button class="seg-btn active elastic" data-diff="medium">Med</button>

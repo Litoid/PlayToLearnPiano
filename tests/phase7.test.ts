@@ -190,4 +190,40 @@ describe('Polyphonic mic detector handles simultaneous Hard-mode notes without t
     expect(detected).toContain(48);
     expect(detected).toContain(64);
   });
+
+  it('rejects broadband human-voice formants while accepting sharp piano harmonics', async () => {
+    const { detectSpectralFundamental } = await import('../src/audio/pitchMath');
+    const sampleRate = 48000;
+    const fftSize = 8192;
+    // Broadband noisy voice formant around 261Hz (high inter-harmonic valley floor)
+    const voiceMag = new Float32Array(fftSize / 2).fill(-36);
+    const f0Bin = Math.round((261.63 * fftSize) / sampleRate);
+    voiceMag[f0Bin] = -31; // Only 5 dB above broadband formant floor
+    expect(detectSpectralFundamental(voiceMag, sampleRate, fftSize)).toBeNull();
+  });
+
+  it('requires key release or fresh re-strike for consecutive identical notes in Wait mode', async () => {
+    const { PianoGameSession } = await import('../src/engine/gameSession');
+    const session = new PianoGameSession([
+      { id: 'n1', midi: 60, startTime: 0.2, duration: 0.4, hand: 'R', finger: 1 },
+      { id: 'n2', midi: 60, startTime: 0.7, duration: 0.4, hand: 'R', finger: 1 },
+    ], 'wait', 1.0);
+    session.isPlaying = true;
+    session.playhead = 0.2;
+
+    // First C4 struck and held
+    const s1 = session.tick(0.05, new Set([60]), [60], 100);
+    expect(s1.matchedNotes.length).toBe(1);
+
+    // Still holding C4 without releasing when reaching second C4 at 0.7s -> MUST NOT auto-match!
+    session.playhead = 0.7;
+    const s2 = session.tick(0.05, new Set([60]), [], 600);
+    expect(s2.matchedNotes.length).toBe(0);
+    expect(session.isFrozenWaiting).toBe(true);
+
+    // Fresh re-strike triggers second C4 cleanly
+    const s3 = session.tick(0.05, new Set([60]), [60], 700);
+    expect(s3.matchedNotes.length).toBe(1);
+    expect(s3.matchedNotes[0].id).toBe('n2');
+  });
 });

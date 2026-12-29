@@ -1,4 +1,5 @@
 // made by alienGraphs | Phase 7 coordinator for Stage Song Title overlay, Live Chord HUD Ribbon, Daily Warmup, and Library Mastery sync
+import '../styles/phase7Modals.css';
 import type { PianoSynth } from '../audio/pianoSynth';
 import { detectLiveChord } from '../engine/chordDetector';
 import { computeWeakNotes, type PracticeAnalyticsStore } from '../progress/practiceAnalytics';

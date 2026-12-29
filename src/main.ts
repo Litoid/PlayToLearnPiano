@@ -151,6 +151,13 @@ class PianatorApp {
       stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, progress: this.phase4.progress,
       analytics: this.phase5.analytics, getKeySignature: () => this.currentSong.keySignature, onPauseSong: () => this.pausePlayback(),
     });
+    this.overlays.profileModal.bindQuickTools({
+      onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'), onToggleZoomMode: () => this.applyZoom('toggle'),
+      getZoomLabel: () => this.camera.getLabel(), onToggleEarTrainer: () => this.phase4.toggleEarTrainer(),
+      onToggleSustain: () => this.synth.setSustain(!this.synth.isSustainDown()), isSustainOn: () => this.synth.isSustainDown(),
+      onToggleMidi: () => void this.phase4.toggleMidiPopover(), isMidiOn: () => this.phase4.midi.isConnected(),
+      onCalibrate: () => void this.openCalibration(), onOpenLegend: () => this.overlays.legendModal.open(),
+    });
 
     this.loadSong(this.currentSong);
     this.bindGlobalListeners();
@@ -231,10 +238,9 @@ class PianatorApp {
   private async togglePlay(): Promise<void> {
     if (this.session.mode === 'free') return this.toggleFreeRecording();
     if (this.session.isPlaying || this.phase5.isCountingIn()) return this.pausePlayback();
-    await enterFullscreenLandscape();
     if (!this.touchOnlyPreferred) await this.ensureMicActive();
     if (this.phase5.startPlaybackWithOptionalCountIn(this.session.playhead <= 0.05)) {
-      this.hud.setPlaying(true); this.hud.setMascotMood('listening'); void setPracticeKeepAwake(true); return;
+      this.hud.setPlaying(true); this.phase7.setPlayingState(true); this.hud.setMascotMood('listening'); void setPracticeKeepAwake(true); return;
     }
     this.beginActivePlayback();
   }

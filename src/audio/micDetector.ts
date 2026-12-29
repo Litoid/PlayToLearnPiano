@@ -41,6 +41,8 @@ export class AcousticMicDetector {
   private activeMidis = new Set<number>();
   private holdCounts = new Map<number, number>();
   private releaseCounts = new Map<number, number>();
+  private prevRms = 0;
+  private lastRetriggerMs = new Map<number, number>();
 
   private calibrating = false;
   private calStartMs = 0;
@@ -151,6 +153,8 @@ export class AcousticMicDetector {
     this.activeMidis.clear();
     this.holdCounts.clear();
     this.releaseCounts.clear();
+    this.lastRetriggerMs.clear();
+    this.prevRms = 0;
     this.callbacks.onNotesChanged(new Set(), [], { rms: 0, noiseFloorRms: this.noiseFloorRms, heardPitch: null });
   }
 
@@ -185,6 +189,8 @@ export class AcousticMicDetector {
     this.analyser.getFloatTimeDomainData(this.timeBuf);
     this.analyser.getFloatFrequencyData(this.freqBuf);
     const rms = computeRms(this.timeBuf);
+    const isSharpOnset = rms > Math.max(0.016, this.prevRms * 1.42);
+    this.prevRms = rms * 0.7 + this.prevRms * 0.3;
     const sampleRate = this.ctx.sampleRate;
     const effectiveFloor = this.noiseFloorRms / this.sensitivity;
 
@@ -198,7 +204,7 @@ export class AcousticMicDetector {
     }
 
     const detected = new Set<number>();
-    if (primaryPitch && primaryPitch.confidence >= 0.55) {
+    if (primaryPitch && primaryPitch.confidence >= 0.58) {
       detected.add(primaryPitch.midi);
     }
 
@@ -213,25 +219,23 @@ export class AcousticMicDetector {
       for (const m of poly) detected.add(m);
     }
 
-    this.applyHysteresis(detected, { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
+    this.applyHysteresis(detected, isSharpOnset, { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
     this.rafId = requestAnimationFrame(this.loop);
   };
 
   private detectPrimaryPitch(rms: number, sampleRate: number, floor: number, cents: number): DetectedPitch | null {
-    if (!this.analyser || rms < Math.max(0.01, floor * 2.0)) return null;
+    if (!this.analyser || rms < Math.max(0.012, floor * 2.2)) return null;
 
-    // Spectral harmonic-comb is immune to lower-octave subharmonic ghosts on upright pianos!
+    // Spectral harmonic-comb filters out broadband human speech formants & upright subharmonic ghosts
     const spec = detectSpectralFundamental(this.freqBuf, sampleRate, this.analyser.fftSize, cents);
+    if (!spec) return null;
     const yin = detectYinPitch(this.timeBuf, sampleRate, floor, cents);
 
-    if (spec && yin) {
-      // If YIN matches spectral pitch, use YIN's ultra-fine frequency
-      if (spec.midi === yin.midi) return yin;
-      // If YIN dropped an octave below spectral (classic upright subharmonic error), trust spectral!
+    if (yin) {
+      if (spec.midi === yin.midi && Math.abs(yin.centsError) <= 38) return yin;
       if (spec.midi - yin.midi === 12 || spec.midi - yin.midi === 24) return spec;
-      return spec.confidence >= yin.confidence ? spec : yin;
     }
-    return spec ?? yin;
+    return spec;
   }
 
   private stepCalibration(rms: number, heardPitch: DetectedPitch | null): void {
@@ -322,10 +326,11 @@ export class AcousticMicDetector {
     });
   }
 
-  private applyHysteresis(detected: Set<number>, telemetry: MicLiveTelemetry): void {
+  private applyHysteresis(detected: Set<number>, isSharpOnset: boolean, telemetry: MicLiveTelemetry): void {
     const newlyTriggered: number[] = [];
     const requiredFrames = 2;
     const releaseFrames = 5;
+    const now = performance.now();
 
     for (const midi of detected) {
       this.releaseCounts.delete(midi);
@@ -333,7 +338,14 @@ export class AcousticMicDetector {
       this.holdCounts.set(midi, count);
       if (count >= requiredFrames && !this.activeMidis.has(midi)) {
         this.activeMidis.add(midi);
+        this.lastRetriggerMs.set(midi, now);
         newlyTriggered.push(midi);
+      } else if (isSharpOnset && this.activeMidis.has(midi)) {
+        const last = this.lastRetriggerMs.get(midi) ?? 0;
+        if (now - last >= 150) {
+          this.lastRetriggerMs.set(midi, now);
+          newlyTriggered.push(midi);
+        }
       }
     }
 

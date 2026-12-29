@@ -125,78 +125,80 @@ export class SongLibraryModal {
       <div class="modal-card library-modal">
         <div class="modal-header">
           <h2>Score Library (${songs.length})</h2>
-          <div class="library-header-actions">
+          <button class="icon-btn elastic" data-action="close" aria-label="Close">${ICONS.close}</button>
+        </div>
+        <div class="library-body">
+          <aside class="library-sidebar">
+            <input
+              type="search"
+              class="search-input"
+              placeholder="Search 37+ songs..."
+              value="${this.escapeHtml(this.query)}"
+            />
+            <div class="chip-row">
+              ${categories
+                .map(
+                  (cat) =>
+                    `<button class="chip-btn elastic ${this.category === cat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
+                )
+                .join('')}
+            </div>
+            <div class="chip-row mastery-chip-row" role="group" aria-label="Mastery Filter">
+              ${MASTERY_FILTERS.map(
+                (f) =>
+                  `<button class="chip-btn mastery-chip elastic ${this.masteryFilter === f.id ? 'active' : ''}" data-mastery="${f.id}">${f.label}</button>`
+              ).join('')}
+            </div>
+            <div class="library-sidebar-actions">
+              ${
+                weakest
+                  ? `<button class="pill-btn weakest-btn elastic" data-action="weakest" title="Practice ${this.escapeHtml(weakest.title)}">
+                      <span>⚡ Weakest Song</span>
+                    </button>`
+                  : ''
+              }
+              <label class="pill-btn accent elastic" title="Import MIDI or MusicXML">
+                ${ICONS.upload}<span>Import</span>
+                <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
+              </label>
+            </div>
+            ${this.importError ? `<div class="profile-alert" role="alert">${this.escapeHtml(this.importError)}</div>` : ''}
+          </aside>
+          <div class="song-list">
             ${
-              weakest
-                ? `<button class="pill-btn weakest-btn elastic" data-action="weakest" title="Jump straight into ${this.escapeHtml(weakest.title)}">
-                    <span>⚡ Practice Weakest</span>
-                  </button>`
-                : ''
-            }
-            <label class="pill-btn accent elastic" title="Import MIDI or MusicXML">
-              ${ICONS.upload}<span>Import</span>
-              <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
-            </label>
-            <button class="icon-btn elastic" data-action="close" aria-label="Close">${ICONS.close}</button>
-          </div>
-        </div>
-        <div class="library-filters">
-          <input
-            type="search"
-            class="search-input"
-            placeholder="Search 37+ songs, composers, keys..."
-            value="${this.escapeHtml(this.query)}"
-          />
-          <div class="chip-row">
-            ${categories
-              .map(
-                (cat) =>
-                  `<button class="chip-btn elastic ${this.category === cat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
-              )
-              .join('')}
-          </div>
-          <div class="chip-row mastery-chip-row" role="group" aria-label="Mastery Filter">
-            ${MASTERY_FILTERS.map(
-              (f) =>
-                `<button class="chip-btn mastery-chip elastic ${this.masteryFilter === f.id ? 'active' : ''}" data-mastery="${f.id}">${f.label}</button>`
-            ).join('')}
-          </div>
-          ${this.importError ? `<div class="profile-alert" role="alert">${this.escapeHtml(this.importError)}</div>` : ''}
-        </div>
-        <div class="song-list">
-          ${
-            songs.length === 0
-              ? `<div class="empty-state">No scores match this filter. Try switching filter pills or import a .mid/.xml file!</div>`
-              : songs
-                  .map((s) => {
-                    const m = resolveSongMastery(s.id, this.masteryMap, this.scores);
-                    const accBadge =
-                      m.bestAccuracy !== null
-                        ? `<span class="song-best-badge">${m.bestAccuracy}% best</span>`
-                        : '<span class="song-unplayed-tag">New</span>';
-                    return `
-              <div class="song-row clickable ${s.id === this.currentSongId ? 'selected' : ''}" data-song-id="${s.id}" role="button" tabindex="0">
-                <div class="song-meta">
-                  <div class="song-title-line">
-                    <span class="song-title">${this.escapeHtml(s.title)}</span>
-                    ${renderStarPips(m.stars)}
-                    ${accBadge}
+              songs.length === 0
+                ? `<div class="empty-state">No scores match this filter. Try switching filter pills or import a .mid/.xml file!</div>`
+                : songs
+                    .map((s) => {
+                      const m = resolveSongMastery(s.id, this.masteryMap, this.scores);
+                      const accBadge =
+                        m.bestAccuracy !== null
+                          ? `<span class="song-best-badge">${m.bestAccuracy}%</span>`
+                          : '<span class="song-unplayed-tag">New</span>';
+                      return `
+                <div class="song-row clickable ${s.id === this.currentSongId ? 'selected' : ''}" data-song-id="${s.id}" role="button" tabindex="0">
+                  <div class="song-meta">
+                    <div class="song-title-line">
+                      <span class="song-title">${this.escapeHtml(s.title)}</span>
+                      ${renderStarPips(m.stars)}
+                      ${accBadge}
+                    </div>
+                    <div class="song-sub">${this.escapeHtml(s.composer)} • ${s.keySignature} • ${s.bpm} BPM • ${s.notes.length} notes</div>
                   </div>
-                  <div class="song-sub">${this.escapeHtml(s.composer)} • ${s.keySignature} • ${s.bpm} BPM • ${s.notes.length} notes</div>
-                </div>
-                <div class="song-actions">
-                  ${
-                    s.isCustom
-                      ? `<button class="icon-btn sm elastic" data-edit="${s.id}" title="Edit Score">${ICONS.edit}</button>
-                         <button class="icon-btn sm danger elastic" data-del="${s.id}" title="Delete">${ICONS.trash}</button>`
-                      : ''
-                  }
-                  <button class="pill-btn primary elastic" data-play="${s.id}">Play</button>
-                </div>
-              </div>`;
-                  })
-                  .join('')
-          }
+                  <div class="song-actions">
+                    ${
+                      s.isCustom
+                        ? `<button class="icon-btn sm elastic" data-edit="${s.id}" title="Edit Score">${ICONS.edit}</button>
+                           <button class="icon-btn sm danger elastic" data-del="${s.id}" title="Delete">${ICONS.trash}</button>`
+                        : ''
+                    }
+                    <button class="pill-btn primary elastic" data-play="${s.id}">Play</button>
+                  </div>
+                </div>`;
+                    })
+                    .join('')
+            }
+          </div>
         </div>
       </div>
     `;

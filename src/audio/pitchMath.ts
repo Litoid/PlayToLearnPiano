@@ -126,6 +126,12 @@ export function detectSpectralFundamental(
     const db1 = samplePeakDb(magDb, f0, sampleRate, fftSize);
     if (db1 < floorDb + 8) continue; // Must have a real fundamental peak!
 
+    // Piano harmonic-comb sharpness check: reject broadband human voice formants & room chatter
+    const valleyLow = samplePeakDb(magDb, f0 * 0.78, sampleRate, fftSize);
+    const valleyHigh = samplePeakDb(magDb, f0 * 1.38, sampleRate, fftSize);
+    const valleyDb = Math.max(valleyLow, valleyHigh);
+    if (db1 - valleyDb < 9.5) continue;
+
     const db2 = samplePeakDb(magDb, f0 * 2, sampleRate, fftSize);
     const db3 = samplePeakDb(magDb, f0 * 3, sampleRate, fftSize);
     const db4 = samplePeakDb(magDb, f0 * 4, sampleRate, fftSize);
@@ -161,11 +167,13 @@ export function detectSpectralFundamental(
   const nominalFreq = midiToFreq(bestMidi, centsOffset);
   const refinedFreq = parabolicPeakFreq(magDb, nominalFreq, sampleRate, fftSize);
   const midiFloat = freqToMidiFloat(refinedFreq, centsOffset);
+  const centsError = (midiFloat - bestMidi) * 100;
+  if (Math.abs(centsError) > 40) return null;
   return {
     midi: bestMidi,
     freq: refinedFreq,
     confidence: Math.min(1, bestScore / 30),
-    centsError: (midiFloat - bestMidi) * 100,
+    centsError,
   };
 }
 
@@ -194,6 +202,11 @@ export function detectPolyphonicMidis(
     const f0 = midiToFreq(midi, centsOffset);
     const db1 = samplePeakDb(magDb, f0, sampleRate, fftSize);
     if (db1 < floorDb + 9) continue;
+
+    // Reject broadband voice formants (high energy on both sides) without masking adjacent chord tones
+    const valleyLow = samplePeakDb(magDb, f0 * 0.945, sampleRate, fftSize);
+    const valleyHigh = samplePeakDb(magDb, f0 * 1.058, sampleRate, fftSize);
+    if (db1 - Math.min(valleyLow, valleyHigh) < 8.5) continue;
 
     const db2 = samplePeakDb(magDb, f0 * 2, sampleRate, fftSize);
     const db3 = samplePeakDb(magDb, f0 * 3, sampleRate, fftSize);

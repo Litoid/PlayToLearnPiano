@@ -112,22 +112,42 @@
   color: rgba(226, 232, 240, 0.82);
 }
 
-/* ===== LIVE CHORD-NAME & SCALE-DEGREE HUD RIBBON ===== */
+/* ===== TIMELINE SECTION MARKER VERTICAL CENTER ===== */
+.timeline-marker {
+  display: flex;
+  align-items: center;
+}
+.timeline-marker i {
+  line-height: 1;
+}
+.timeline-right-controls .hand-control {
+  padding: 2px;
+  flex-shrink: 0;
+}
+.timeline-right-controls .hand-control .seg-btn {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+/* ===== LIVE CHORD-NAME & SCALE-DEGREE HUD RIBBON (TOP-RIGHT) ===== */
 .chord-hud-ribbon {
   position: absolute;
-  left: 50%;
-  bottom: calc(36% + 12px);
-  transform: translateX(-50%);
+  top: 10px;
+  right: 12px;
+  left: auto;
+  bottom: auto;
+  transform: none;
   z-index: 8;
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
+  gap: 6px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(11, 16, 30, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.52);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  background: rgba(11, 16, 30, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
   backdrop-filter: blur(6px);
   white-space: nowrap;
   transition: opacity 0.25s ease;
@@ -136,22 +156,22 @@
   opacity: 0.35;
 }
 .chord-name {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   color: #f8fafc;
 }
 .chord-notes {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   color: #93c5fd;
   font-variant-numeric: tabular-nums;
 }
 .chord-degree-pill {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   color: #041322;
   background: linear-gradient(135deg, #38bdf8, #34d399);
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
 }
 
@@ -276,69 +296,13 @@
   color: #fde68a;
 }
 
-/* ===== SONG LIBRARY MASTERY STARS, FILTERS & FULL-ROW CLICK ===== */
-.song-row.clickable {
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
-}
-.song-row.clickable:hover {
-  border-color: rgba(56, 189, 248, 0.65);
-  background: #1a2742;
-  transform: translateY(-1px);
-}
-.song-row.clickable:active {
-  transform: scale(0.99);
-}
-.song-title-line {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.mastery-stars {
-  font-size: 13px;
-  letter-spacing: 1px;
-  line-height: 1;
-}
-.mastery-stars .stars-on {
-  color: #fbbf24;
-  text-shadow: 0 0 8px rgba(251, 191, 36, 0.45);
-}
-.mastery-stars .stars-off {
-  color: rgba(148, 163, 184, 0.35);
-}
-.song-unplayed-tag {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.14);
-  color: #94a3b8;
-}
-.mastery-chip-row {
-  padding-top: 2px;
-}
-.mastery-chip.active {
-  background: #fbbf24;
-  color: #041322;
-  border-color: #fde68a;
-}
-.pill-btn.weakest-btn {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.24), rgba(245, 158, 11, 0.18));
-  border-color: rgba(251, 191, 36, 0.62);
-  color: #fde68a;
-  height: 30px;
-  padding: 0 10px;
-  font-size: 11px;
-}
-
 @media (max-width: 740px) {
   .timeline-inner {
-    flex: 0 1 44%;
-    min-width: 110px;
+    flex: 0 1 38%;
+    min-width: 105px;
   }
   .timeline-right-controls .speed-pill input[type='range'] {
-    width: 48px;
+    width: 44px;
   }
   .stage-song-name {
     font-size: 13px;

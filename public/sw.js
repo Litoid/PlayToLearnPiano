@@ -1,7 +1,7 @@
 // made by alienGraphs | Offline-first PWA Service Worker caching Pianator shell and 37+ song bundle
 
 // ===== CACHE CONFIG =====
-const CACHE_NAME = 'pianator-offline-v7';
+const CACHE_NAME = 'pianator-offline-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
