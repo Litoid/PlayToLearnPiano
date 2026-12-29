@@ -31,6 +31,8 @@ export interface HudCallbacks {
   onOpenEditor: () => void;
   onOpenProfile: () => void;
   onToggleStaff: () => void;
+  onToggleMidi: () => void;
+  onToggleEarTrainer: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -95,6 +97,10 @@ export class TopHud {
             <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
           </div>
           <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff Sight-Reading View">${ICONS.staff}</button>
+          <button class="icon-btn elastic" id="btnEarTrainer" title="Ear-Trainer &amp; Scale/Chord Flash Drill">${ICONS.ear}</button>
+          <button class="midi-chip elastic" id="btnMidi" title="USB / Bluetooth MIDI Piano Input">
+            ${ICONS.midi}<span id="midiChipLabel">MIDI</span><span class="sustain-dot" title="Sustain Pedal Active"></span>
+          </button>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
           <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Upright Piano">${ICONS.tune}</button>
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
@@ -198,6 +204,32 @@ export class TopHud {
     if (btn) btn.classList.toggle('staff-on', active);
   }
 
+  public setEarTrainerActive(active: boolean): void {
+    const btn = this.root.querySelector('#btnEarTrainer');
+    if (btn) btn.classList.toggle('ear-on', active);
+  }
+
+  public setMidiState(connected: boolean, devices: Array<{ id: string; name: string }>, selectedId: string): void {
+    const btn = this.root.querySelector('#btnMidi') as HTMLElement | null;
+    const lbl = this.root.querySelector('#midiChipLabel');
+    if (!btn || !lbl) return;
+    btn.classList.toggle('midi-on', connected);
+    if (!connected) {
+      lbl.textContent = 'MIDI';
+      btn.title = 'Connect USB / Bluetooth MIDI Piano';
+      return;
+    }
+    const chosen = selectedId === 'all' ? devices[0] : devices.find((d) => d.id === selectedId);
+    const shortName = chosen ? chosen.name.slice(0, 12) : 'MIDI ON';
+    lbl.textContent = devices.length > 0 ? shortName : 'MIDI ON';
+    btn.title = devices.length > 0 ? `MIDI Connected: ${devices.map((d) => d.name).join(', ')}` : 'MIDI Listening (Plug in piano)';
+  }
+
+  public setMidiSustain(down: boolean): void {
+    const btn = this.root.querySelector('#btnMidi');
+    if (btn) btn.classList.toggle('sustain-on', down);
+  }
+
   public setProfileSignedIn(signedIn: boolean, displayName?: string): void {
     const btn = this.root.querySelector('#btnProfile') as HTMLElement | null;
     if (!btn) return;
@@ -253,6 +285,8 @@ export class TopHud {
     this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
     this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());
     this.root.querySelector('#btnStaffToggle')?.addEventListener('click', () => this.callbacks.onToggleStaff());
+    this.root.querySelector('#btnEarTrainer')?.addEventListener('click', () => this.callbacks.onToggleEarTrainer());
+    this.root.querySelector('#btnMidi')?.addEventListener('click', () => this.callbacks.onToggleMidi());
     this.root.querySelector('#btnMic')?.addEventListener('click', () => this.callbacks.onToggleMic());
     this.root.querySelector('#btnCalibrate')?.addEventListener('click', () => this.callbacks.onCalibrate());
     this.root.querySelector('#btnMute')?.addEventListener('click', () => this.callbacks.onToggleMute());

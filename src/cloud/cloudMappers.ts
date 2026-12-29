@@ -37,6 +37,13 @@ export function createDefaultProfile(user: AuthUserSummary): UserProfileData {
     calibrationCentsOffset: 0,
     calibrationSensitivity: 1.0,
     calibrationNoiseFloor: 0.014,
+    dailyGoalMinutes: 15,
+    currentDailyStreak: 0,
+    longestDailyStreak: 0,
+    totalPracticeMinutes: 0,
+    earTrainerSolved: 0,
+    dailyLogJson: '{}',
+    badgesJson: '[]',
     updatedAt: new Date().toISOString(),
   };
 }

@@ -4,6 +4,7 @@ import './styles/overlays.css';
 import './styles/modals.css';
 import './styles/profile.css';
 import './styles/phase3.css';
+import './styles/phase4.css';
 
 import { AcousticMicDetector, type MicLiveTelemetry } from './audio/micDetector';
 import { PianoSynth } from './audio/pianoSynth';
@@ -19,6 +20,7 @@ import { FallingPianoCanvas } from './renderer/fallingCanvas';
 import { mountAppOverlays, type AppOverlays } from './ui/appOverlays';
 import { bindDesktopKeyboard } from './ui/keyboardShortcuts';
 import { Phase3Coordinator } from './ui/phase3Coordinator';
+import { Phase4Coordinator } from './ui/phase4Coordinator';
 import { TimelineBar } from './ui/timelineBar';
 import { TopHud } from './ui/topHud';
 import { enterFullscreenLandscape, KeyboardCamera, toggleFullscreenLandscape } from './ui/viewportCamera';
@@ -38,6 +40,7 @@ class PianatorApp {
   private timeline: TimelineBar;
   private canvasView: FallingPianoCanvas;
   private phase3: Phase3Coordinator;
+  private phase4: Phase4Coordinator;
   private overlays: AppOverlays;
   private playShell: HTMLElement;
   private currentSong: SongTrack;
@@ -74,6 +77,7 @@ class PianatorApp {
       onHandChange: (h) => this.setHandFilter(h), onSpeedChange: (s) => this.setSpeed(s),
       onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'),
       onToggleZoomMode: () => this.applyZoom('toggle'), onToggleStaff: () => this.phase3.toggleStaff(),
+      onToggleMidi: () => void this.phase4.toggleMidiPopover(), onToggleEarTrainer: () => this.phase4.toggleEarTrainer(),
       onToggleMic: () => void this.toggleMic(), onCalibrate: () => void this.openCalibration(),
       onToggleMute: () => this.toggleMute(), onToggleFullscreen: () => void this.handleFullscreenToggle(),
       onOpenLegend: () => this.overlays.legendModal.open(), onOpenProfile: () => this.overlays.profileModal.open(),
@@ -123,6 +127,11 @@ class PianatorApp {
       onError: (msg) => { this.hud.setMicActive(false); this.hud.showToast(msg, 3600); },
     });
     this.cloud = new AppCloudController(this.catalog, this.mic, this.hud, this.overlays);
+    this.phase4 = new Phase4Coordinator({
+      root, stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, cloud: this.cloud,
+      onMidiNoteOn: (m, v) => this.handleMidiPress(m, v), onMidiNoteOff: (m) => this.handleMidiRelease(m),
+      onPauseSong: () => { this.session.isPlaying = false; this.hud.setPlaying(false); },
+    });
 
     this.loadSong(this.currentSong);
     this.bindGlobalListeners();
@@ -308,6 +317,14 @@ class PianatorApp {
 
   private handleManualRelease(midi: number): void { this.manualMidis.delete(midi); this.synth.noteOff(midi); this.syncFreeInput(midi, false); }
 
+  private handleMidiPress(midi: number, velocity: number): void {
+    this.pendingTriggers.push(midi);
+    this.synth.noteOn(midi, velocity);
+    this.syncFreeInput(midi, true);
+  }
+
+  private handleMidiRelease(midi: number): void { this.synth.noteOff(midi); this.syncFreeInput(midi, false); }
+
   private handleMicUpdate(active: Set<number>, newlyTriggered: number[], tel: MicLiveTelemetry): void {
     this.overlays.calibrationModal.updateTelemetry(tel);
     const prev = this.micMidis;
@@ -339,7 +356,7 @@ class PianatorApp {
     this.lastFrameMs = nowMs;
 
     if (this.view === 'play') {
-      const activeInput = new Set<number>([...this.manualMidis, ...this.micMidis]);
+      const activeInput = new Set<number>([...this.manualMidis, ...this.micMidis, ...this.phase4.getMidiActiveMidis()]);
       const triggers = this.pendingTriggers.splice(0, this.pendingTriggers.length);
       const step = this.session.tick(dtSec, activeInput, triggers, nowMs);
 
@@ -351,6 +368,7 @@ class PianatorApp {
       for (const wrong of step.wrongMidis) { this.canvasView.triggerWrongEffect(wrong); this.hud.setMascotMood('oops'); }
 
       this.phase3.onFrameStep(step, activeInput, nowMs);
+      this.phase4.onFrameStep(dtSec, this.session.isPlaying || this.recorder.isRecording, activeInput, triggers, nowMs);
 
       if (step.finished && this.session.isPlaying) {
         this.session.isPlaying = false;
@@ -358,6 +376,7 @@ class PianatorApp {
         this.hud.setMascotMood('happy');
         void setPracticeKeepAwake(false);
         this.phase3.onSongFinished();
+        this.phase4.onSongFinished(this.session.stats);
         void this.cloud.recordCompletedSong(this.currentSong, this.session.stats, this.difficulty);
       }
 
