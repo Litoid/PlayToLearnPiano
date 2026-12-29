@@ -2,9 +2,31 @@
 # made by alienGraphs | Reproducible local and CI script to build Pianator Android APK
 set -euo pipefail
 
+CHECK_ONLY="${1:-}"
+
+# ===== PREFLIGHT CHECKS =====
+echo "[APK] Running Android Capacitor release preflight checks..."
+for cmd in node npm bun; do
+  if ! command -v "${cmd}" >/dev/null 2>&1; then
+    echo "[APK] Missing required tool: ${cmd}" >&2
+    exit 1
+  fi
+done
+
+if [ ! -f "capacitor.config.ts" ]; then
+  echo "[APK] capacitor.config.ts not found in $(pwd)." >&2
+  exit 1
+fi
+
 # ===== BUILD WEB BUNDLE =====
-echo "[APK] Building production web bundle (offline 30+ song catalog included)..."
+echo "[APK] Building production web bundle (offline 37+ song catalog + PWA cache included)..."
 npm run build
+node scripts/configure-android.mjs --verify
+
+if [ "${CHECK_ONLY}" = "--check" ]; then
+  echo "[APK] Preflight & Android config verification passed (--check mode)."
+  exit 0
+fi
 
 # ===== SYNC CAPACITOR ANDROID =====
 if [ ! -d "android" ]; then

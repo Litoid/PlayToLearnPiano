@@ -1,7 +1,89 @@
-// made by alienGraphs | Lightweight Web Audio upright-style piano synthesizer
+// made by alienGraphs | Multi-voice Web Audio piano synth (Grand, Upright, E-Piano) with hammer transient and metronome click
 import { midiToFreq } from '../engine/musicTheory';
 
-// ===== ACTIVE VOICE HANDLE =====
+// ===== TYPES & PRESETS =====
+export type PianoVoicePreset = 'grand' | 'upright' | 'electric';
+
+export interface VoicePresetSpec {
+  id: PianoVoicePreset;
+  label: string;
+  harmonics: ReadonlyArray<{ ratio: number; gain: number; type: OscillatorType; detuneCents?: number }>;
+  attackSec: number;
+  decaySec: number;
+  sustainRatio: number;
+  tailSec: number;
+  brightnessBase: number;
+  brightnessVel: number;
+  filterFloor: number;
+  hammerGain: number;
+  hammerFreqHz: number;
+  tineGain: number;
+}
+
+export const VOICE_PRESETS: Record<PianoVoicePreset, VoicePresetSpec> = {
+  grand: {
+    id: 'grand',
+    label: 'Grand',
+    harmonics: [
+      { ratio: 1, gain: 0.62, type: 'triangle', detuneCents: -0.7 },
+      { ratio: 1, gain: 0.44, type: 'sine', detuneCents: 0.8 },
+      { ratio: 2, gain: 0.30, type: 'sine', detuneCents: 0.4 },
+      { ratio: 3, gain: 0.12, type: 'sine', detuneCents: -0.5 },
+      { ratio: 4, gain: 0.055, type: 'sine' },
+    ],
+    attackSec: 0.008,
+    decaySec: 0.28,
+    sustainRatio: 0.24,
+    tailSec: 4.1,
+    brightnessBase: 4.2,
+    brightnessVel: 7.4,
+    filterFloor: 920,
+    hammerGain: 0.16,
+    hammerFreqHz: 2400,
+    tineGain: 0,
+  },
+  upright: {
+    id: 'upright',
+    label: 'Upright',
+    harmonics: [
+      { ratio: 1, gain: 0.78, type: 'triangle' },
+      { ratio: 2, gain: 0.24, type: 'sine' },
+      { ratio: 3, gain: 0.075, type: 'sine' },
+    ],
+    attackSec: 0.012,
+    decaySec: 0.24,
+    sustainRatio: 0.18,
+    tailSec: 3.1,
+    brightnessBase: 3.4,
+    brightnessVel: 5.8,
+    filterFloor: 780,
+    hammerGain: 0.11,
+    hammerFreqHz: 1550,
+    tineGain: 0,
+  },
+  electric: {
+    id: 'electric',
+    label: 'E-Piano',
+    harmonics: [
+      { ratio: 1, gain: 0.82, type: 'sine' },
+      { ratio: 2, gain: 0.16, type: 'sine', detuneCents: 1.2 },
+      { ratio: 3, gain: 0.045, type: 'triangle' },
+    ],
+    attackSec: 0.006,
+    decaySec: 0.32,
+    sustainRatio: 0.32,
+    tailSec: 3.6,
+    brightnessBase: 3.0,
+    brightnessVel: 4.8,
+    filterFloor: 1100,
+    hammerGain: 0.04,
+    hammerFreqHz: 3200,
+    tineGain: 0.14,
+  },
+};
+
+const STORAGE_KEY = 'pianator_voice_preset_v1';
+
 interface PianoVoice {
   stop: () => void;
 }
@@ -10,29 +92,72 @@ interface PianoVoice {
 export class PianoSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private sustainDown = false;
+  private preset: PianoVoicePreset = 'grand';
   private activeVoices = new Map<number, PianoVoice>();
   private sustainedMidis = new Set<number>();
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
+  constructor() {
+    this.preset = this.loadSavedPreset();
+  }
+
+  private loadSavedPreset(): PianoVoicePreset {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      if (saved === 'grand' || saved === 'upright' || saved === 'electric') return saved;
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+    return 'grand';
+  }
+
+  public getVoicePreset(): PianoVoicePreset {
+    return this.preset;
+  }
+
+  public setVoicePreset(preset: PianoVoicePreset): void {
+    this.preset = preset;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, preset);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private ensureContext(allowWhenMuted = false): AudioContext | null {
+    if (this.muted && !allowWhenMuted) return null;
+    if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.42;
+      this.masterGain.gain.value = 0.44;
       this.masterGain.connect(comp);
       comp.connect(this.ctx.destination);
+      this.noiseBuffer = this.buildHammerNoiseBuffer(this.ctx);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private buildHammerNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    const len = Math.max(256, Math.floor(ctx.sampleRate * 0.032));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    return buf;
   }
 
   public setMuted(muted: boolean): void {
@@ -60,9 +185,32 @@ export class PianoSynth {
     return this.sustainDown;
   }
 
+  // ===== METRONOME WOODBLOCK CLICK =====
+  public playMetronomeClick(accent: boolean, volume = 0.55): void {
+    const ctx = this.ensureContext(true);
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = accent ? 'triangle' : 'sine';
+    const baseHz = accent ? 1480 : 960;
+    osc.frequency.setValueAtTime(baseHz, now);
+    osc.frequency.exponentialRampToValueAtTime(baseHz * 0.62, now + 0.038);
+
+    const peak = Math.max(0.08, Math.min(0.85, volume * (accent ? 1.15 : 0.78)));
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.003);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+    osc.connect(env);
+    env.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
   // ===== NOTE ON / OFF =====
   public noteOn(midi: number, velocity = 0.78, autoStopSec?: number): void {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(false);
     if (!ctx || !this.masterGain) return;
 
     this.sustainedMidis.delete(midi);
@@ -70,46 +218,71 @@ export class PianoSynth {
     const now = ctx.currentTime;
     const freq = midiToFreq(midi);
     const vel = Math.max(0.08, Math.min(1, velocity));
+    const spec = VOICE_PRESETS[this.preset];
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(vel * 0.5, now + 0.012);
-    env.gain.exponentialRampToValueAtTime(Math.max(0.04, vel * 0.17), now + 0.24);
-    env.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+    env.gain.linearRampToValueAtTime(vel * 0.52, now + spec.attackSec);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.035, vel * spec.sustainRatio), now + spec.decaySec);
+    env.gain.exponentialRampToValueAtTime(0.001, now + spec.tailSec);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    const peakBrightness = Math.min(8200, freq * (3.5 + vel * 6.5));
+    const peakBrightness = Math.min(9600, freq * (spec.brightnessBase + vel * spec.brightnessVel));
     filter.frequency.setValueAtTime(peakBrightness, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(820, freq * (1.8 + vel * 1.4)), now + 0.45);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(spec.filterFloor, freq * (1.7 + vel * 1.5)),
+      now + 0.48
+    );
 
-    const oscFundamental = ctx.createOscillator();
-    oscFundamental.type = 'triangle';
-    oscFundamental.frequency.setValueAtTime(freq, now);
+    const oscs: OscillatorNode[] = [];
+    for (const h of spec.harmonics) {
+      const osc = ctx.createOscillator();
+      osc.type = h.type;
+      osc.frequency.setValueAtTime(freq * h.ratio, now);
+      if (h.detuneCents) osc.detune.setValueAtTime(h.detuneCents, now);
+      const g = ctx.createGain();
+      g.gain.value = h.gain * (h.ratio === 1 ? 1 : 0.75 + vel * 0.45);
+      osc.connect(g);
+      g.connect(filter);
+      osc.start(now);
+      oscs.push(osc);
+    }
 
-    const oscHarmonic = ctx.createOscillator();
-    oscHarmonic.type = 'sine';
-    oscHarmonic.frequency.setValueAtTime(freq * 2, now);
-    const harmGain = ctx.createGain();
-    harmGain.gain.value = 0.22 + vel * 0.14;
+    // Acoustic hammer-felt transient noise burst
+    if (this.noiseBuffer && spec.hammerGain > 0) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(5400, spec.hammerFreqHz + freq * 0.7), now);
+      bp.Q.value = 1.4;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(spec.hammerGain * vel, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(env);
+      noise.start(now);
+      noise.stop(now + 0.03);
+    }
 
-    const oscWarm = ctx.createOscillator();
-    oscWarm.type = 'sine';
-    oscWarm.frequency.setValueAtTime(freq * 3, now);
-    const warmGain = ctx.createGain();
-    warmGain.gain.value = 0.05 + vel * 0.06;
+    // Electric piano bell-tine transient ping
+    if (spec.tineGain > 0) {
+      const tine = ctx.createOscillator();
+      tine.type = 'sine';
+      tine.frequency.setValueAtTime(freq * 7, now);
+      const tg = ctx.createGain();
+      tg.gain.setValueAtTime(spec.tineGain * vel, now);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      tine.connect(tg);
+      tg.connect(env);
+      tine.start(now);
+      tine.stop(now + 0.16);
+    }
 
-    oscFundamental.connect(filter);
-    oscHarmonic.connect(harmGain);
-    harmGain.connect(filter);
-    oscWarm.connect(warmGain);
-    warmGain.connect(filter);
     filter.connect(env);
     env.connect(this.masterGain);
-
-    oscFundamental.start(now);
-    oscHarmonic.start(now);
-    oscWarm.start(now);
 
     let stopped = false;
     const stop = (): void => {
@@ -118,10 +291,8 @@ export class PianoSynth {
       const t = this.ctx.currentTime;
       env.gain.cancelScheduledValues(t);
       env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), t);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      oscFundamental.stop(t + 0.17);
-      oscHarmonic.stop(t + 0.17);
-      oscWarm.stop(t + 0.17);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      for (const osc of oscs) osc.stop(t + 0.18);
     };
 
     this.activeVoices.set(midi, { stop });

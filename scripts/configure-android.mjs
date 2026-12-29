@@ -8,6 +8,41 @@ const ANDROID_MAIN = path.join(ROOT, 'android', 'app', 'src', 'main');
 const MANIFEST_PATH = path.join(ANDROID_MAIN, 'AndroidManifest.xml');
 const RES_DIR = path.join(ANDROID_MAIN, 'res');
 
+// ===== VERIFY MODE (PRE-CAPACITOR RELEASE CHECKS) =====
+if (process.argv.includes('--verify')) {
+  const capCfgPath = path.join(ROOT, 'capacitor.config.ts');
+  const pkgPath = path.join(ROOT, 'package.json');
+  const requiredDist = ['index.html', 'manifest.webmanifest', 'favicon.svg', 'sw.js', 'assets/main.js', 'assets/main.css'];
+  const errors = [];
+
+  if (!fs.existsSync(capCfgPath)) errors.push('Missing capacitor.config.ts');
+  else {
+    const capCfg = fs.readFileSync(capCfgPath, 'utf8');
+    if (!capCfg.includes("webDir: 'dist'")) errors.push("capacitor.config.ts webDir must be 'dist'");
+    if (!capCfg.includes("androidScheme: 'https'")) errors.push("capacitor.config.ts androidScheme must be 'https'");
+  }
+
+  if (!fs.existsSync(pkgPath)) errors.push('Missing package.json');
+  else {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    for (const dep of ['@capacitor/core', '@capacitor/android', '@capacitor/cli']) {
+      if (!allDeps[dep]) errors.push(`Missing Capacitor package: ${dep}`);
+    }
+  }
+
+  for (const rel of requiredDist) {
+    if (!fs.existsSync(path.join(ROOT, 'dist', rel))) errors.push(`Missing built asset: dist/${rel}`);
+  }
+
+  if (errors.length > 0) {
+    console.error('[ANDROID] Verification failed:\n - ' + errors.join('\n - '));
+    process.exit(1);
+  }
+  console.log('[ANDROID] Capacitor config, dependencies, and offline dist/ bundle verified.');
+  process.exit(0);
+}
+
 // ===== ENSURE ANDROID PROJECT EXISTS =====
 if (!fs.existsSync(MANIFEST_PATH)) {
   console.error('[ANDROID] android/app/src/main/AndroidManifest.xml not found. Run `npx cap add android` first.');
