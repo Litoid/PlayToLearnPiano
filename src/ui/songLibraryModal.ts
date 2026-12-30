@@ -115,7 +115,7 @@ export class SongLibraryModal {
 
   // ===== RENDER =====
   private render(): void {
-    const categories: Array<SongCategory | 'All'> = ['All', 'Classical', 'Folk', 'Drills', 'My Recordings'];
+    const categories: Array<SongCategory | 'All'> = ['All', 'Video Games', 'Classical', 'Folk', 'Drills', 'My Recordings'];
     const allSongs = this.catalog.getAll();
     const categoryMatches = this.catalog.search(this.query, this.category);
     const songs = filterSongsByMastery(categoryMatches, this.masteryFilter, this.masteryMap, this.scores);
@@ -132,7 +132,7 @@ export class SongLibraryModal {
             <input
               type="search"
               class="search-input"
-              placeholder="Search 37+ songs..."
+              placeholder="Search 44+ songs..."
               value="${this.escapeHtml(this.query)}"
             />
             <div class="chip-row">

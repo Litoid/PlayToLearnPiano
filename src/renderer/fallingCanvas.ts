@@ -2,7 +2,7 @@
 import {
   buildKeyLayout,
   getFingerStyle,
-  midiToNoteName,
+  midiToShortName,
   type KeyGeometry,
 } from '../engine/musicTheory';
 import { drawPianoKeyboard, traceRoundRect } from './keyboardRenderer';
@@ -67,7 +67,7 @@ export class FallingPianoCanvas {
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.keyHeight = Math.max(48, Math.min(82, Math.round(this.height * 0.18)));
+    this.keyHeight = Math.max(62, Math.min(98, Math.round(this.height * 0.22)));
     this.hitLineY = this.height - this.keyHeight;
   }
 
@@ -195,13 +195,24 @@ export class FallingPianoCanvas {
 
       const cx = bx + bw * 0.5;
       if (drawH >= 20 && bw >= 12) {
-        const noteLabel = midiToNoteName(item.note.midi);
-        const fontSize = Math.min(13, Math.max(9, Math.floor(bw * (noteLabel.length >= 3 ? 0.36 : 0.46))));
+        const shortName = midiToShortName(item.note.midi);
+        const letter = shortName.charAt(0);
+        const accidental = shortName.length > 1 ? '♯' : '';
+        const letterSize = Math.min(18, Math.max(11, Math.floor(bw * 0.64)));
+        const cy = clippedBottom - Math.min(14, drawH * 0.5);
+
         ctx.fillStyle = style.text;
-        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
-        ctx.fillText(noteLabel, cx, clippedBottom - Math.min(13, drawH * 0.5));
+        ctx.font = `900 ${letterSize}px system-ui, sans-serif`;
+        if (accidental) {
+          ctx.textAlign = 'center';
+          ctx.fillText(letter, cx - Math.max(2.5, letterSize * 0.16), cy);
+          ctx.font = `800 ${Math.max(8, Math.round(letterSize * 0.58))}px system-ui, sans-serif`;
+          ctx.fillText(accidental, cx + Math.max(4, letterSize * 0.34), cy - letterSize * 0.24);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.fillText(letter, cx, cy);
+        }
       }
       ctx.restore();
     }
@@ -259,7 +270,7 @@ export class FallingPianoCanvas {
     const y = ((clientY - rect.top) / rect.height) * this.height;
     if (y < this.hitLineY) return null;
 
-    const blackH = this.keyHeight * 0.62;
+    const blackH = this.keyHeight * 0.65;
     if (y <= this.hitLineY + blackH) {
       for (const k of this.keys) {
         if (k.isBlack && x >= k.x && x <= k.x + k.width) return k.midi;

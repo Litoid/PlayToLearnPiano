@@ -53,7 +53,7 @@ function drawKey(
   wrongMidis: Set<number>,
   waitingNote?: SongNote
 ): void {
-  const h = k.isBlack ? keyHeight * 0.62 : keyHeight;
+  const h = k.isBlack ? keyHeight * 0.65 : keyHeight;
   const isPressed = activeInput.has(k.midi);
   const isWrong = wrongMidis.has(k.midi);
 

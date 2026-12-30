@@ -7,7 +7,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type HandFilter = 'both' | 'L' | 'R';
 export type PlayMode = 'wait' | 'flow' | 'free';
 export type AppView = 'play' | 'editor';
-export type SongCategory = 'Classical' | 'Folk' | 'Drills' | 'My Recordings';
+export type SongCategory = 'Classical' | 'Folk' | 'Video Games' | 'Drills' | 'My Recordings';
 export type MascotMood = 'idle' | 'happy' | 'listening' | 'oops';
 
 // ===== SONG DATA MODELS =====
