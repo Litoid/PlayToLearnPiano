@@ -96,7 +96,7 @@
 /* ===== COMPACT ICON-FIRST SETTINGS & PROFILE MODAL ===== */
 .settings-tools-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .tool-tile {
@@ -104,27 +104,24 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 8px 6px;
+  gap: 3px;
+  padding: 6px 4px;
   border-radius: 10px;
   background: #151e33;
   border: 1px solid rgba(148, 163, 184, 0.2);
   color: #e2e8f0;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
 }
 .tool-tile svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   color: #7dd3fc;
 }
 .tool-tile.on {
   background: rgba(56, 189, 248, 0.2);
   border-color: #38bdf8;
   color: #ffffff;
-}
-.tool-tile.zoom-tile {
-  grid-column: span 2;
 }
 .auth-compact-bar {
   display: flex;

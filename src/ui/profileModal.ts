@@ -100,19 +100,10 @@ export class ProfileModal {
 
   private renderQuickToolsBar(): string {
     if (!this.quickTools) return '';
-    const zoomLbl = this.quickTools.getZoomLabel();
     const sustainOn = this.quickTools.isSustainOn();
     const midiOn = this.quickTools.isMidiOn();
     return `
       <div class="settings-tools-grid" role="group" aria-label="Piano Tools">
-        <div class="tool-tile zoom-tile">
-          <div class="seg-control compact">
-            <button class="seg-btn elastic" data-tool="zoom-out" aria-label="Zoom Out">−</button>
-            <button class="seg-btn active elastic" data-tool="zoom-mode">${this.escapeHtml(zoomLbl)}</button>
-            <button class="seg-btn elastic" data-tool="zoom-in" aria-label="Zoom In">+</button>
-          </div>
-          <span>Zoom</span>
-        </div>
         <button class="tool-tile elastic" data-tool="ear">${ICONS.ear}<span>Trainer</span></button>
         <button class="tool-tile elastic ${sustainOn ? 'on' : ''}" data-tool="sustain">${ICONS.pedal}<span>Sustain</span></button>
         <button class="tool-tile elastic ${midiOn ? 'on' : ''}" data-tool="midi">${ICONS.midi}<span>MIDI</span></button>

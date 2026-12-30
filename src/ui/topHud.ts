@@ -54,22 +54,28 @@ export class TopHud {
       <div class="hud-row">
         <div class="hud-group brand-group">
           <div class="mascot-slot" id="mascotSlot" aria-hidden="true">${renderMascotSvg('idle', 30, false)}</div>
-          <button class="icon-btn library-btn elastic" id="btnLibrary" title="Score Library" aria-label="Score Library">
+          <button class="icon-btn library-btn wide elastic" id="btnLibrary" title="Score Library" aria-label="Score Library">
             ${ICONS.library}
           </button>
-          <button class="icon-btn warmup-btn elastic" id="btnWarmup" title="3-Minute Daily Warmup" aria-label="Daily Warmup">
-            ${ICONS.flame}
+          <button class="pill-btn warmup-btn elastic" id="btnWarmup" title="3-Minute Daily Warmup" aria-label="Daily Warmup">
+            ${ICONS.flame}<span class="warmup-btn-lbl">Warmup</span>
           </button>
         </div>
 
+        <span class="hud-sep" aria-hidden="true"></span>
+
         <div class="hud-group transport-group">
-          <button class="icon-btn primary elastic" id="btnPlayPause" title="Play / Pause">${ICONS.play}</button>
+          <button class="icon-btn primary wide elastic" id="btnPlayPause" title="Play / Pause">${ICONS.play}</button>
           <button class="icon-btn elastic" id="btnRestart" title="Restart">${ICONS.restart}</button>
           <div class="seg-control" id="modeControl" role="group" aria-label="Game Mode">
             <button class="seg-btn active elastic" data-mode="wait">Wait</button>
             <button class="seg-btn elastic" data-mode="flow">Flow</button>
             <button class="seg-btn elastic" data-mode="free">Free</button>
           </div>
+          <label class="speed-pill" id="speedControlWrap" title="Playback Speed">
+            <span id="speedLabel">100%</span>
+            <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
+          </label>
         </div>
 
         <div class="hud-group free-group hidden" id="freeControls">
@@ -78,7 +84,15 @@ export class TopHud {
           <button class="icon-btn sm elastic" id="btnClearRec" title="Clear Draft">${ICONS.trash}</button>
         </div>
 
+        <span class="hud-sep" aria-hidden="true"></span>
+
         <div class="hud-group io-group">
+          <div class="seg-control compact zoom-control" title="Keyboard Zoom (Auto / Full 88 Keys)">
+            <button class="seg-btn elastic" id="btnZoomOut" aria-label="Zoom Out">−</button>
+            <button class="seg-btn active elastic" id="btnZoomMode">Auto</button>
+            <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
+          </div>
+          <span class="hud-sep" aria-hidden="true"></span>
           <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff">${ICONS.staff}</button>
           <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome &amp; Piano Tone">${ICONS.metronome}<span class="metro-dot"></span></button>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
@@ -90,21 +104,20 @@ export class TopHud {
 
       <div class="timeline-row" id="timelineSlotWrap">
         <div class="timeline-inner" id="timelineSlot"></div>
+        <span class="hud-sep sm" aria-hidden="true"></span>
         <div class="timeline-right-controls" id="practiceControls">
-          <label class="speed-pill" title="Playback Speed">
-            <span id="speedLabel">100%</span>
-            <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
-          </label>
           <div class="seg-control compact hand-control" id="handControl" title="Hands">
             <button class="seg-btn hand-l elastic" data-hand="L">L</button>
             <button class="seg-btn active elastic" data-hand="both">L+R</button>
             <button class="seg-btn hand-r elastic" data-hand="R">R</button>
           </div>
+          <span class="hud-sep sm" aria-hidden="true"></span>
           <div class="seg-control compact diff-control" id="diffControl" title="Difficulty">
             <button class="seg-btn elastic" data-diff="easy">Easy</button>
             <button class="seg-btn active elastic" data-diff="medium">Med</button>
             <button class="seg-btn elastic" data-diff="hard">Hard</button>
           </div>
+          <span class="hud-sep sm" aria-hidden="true"></span>
           <div class="stats-pill" id="statsPill">
             <span id="statScore">0</span>
             <span class="sep">•</span>
