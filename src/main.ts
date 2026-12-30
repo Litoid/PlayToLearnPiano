@@ -168,12 +168,11 @@ class PianatorApp {
 
   // ===== LAUNCH GATE, FULLSCREEN & CALIBRATION =====
   private async acceptLaunchGate(enableMic: boolean): Promise<void> {
-    this.launchGateDismissed = true;
-    this.touchOnlyPreferred = !enableMic;
+    this.launchGateDismissed = true; this.touchOnlyPreferred = !enableMic;
     this.overlays.launchGate.classList.add('hidden');
+    if (enableMic && (await this.ensureMicActive())) this.hud.showToast('Piano Mic ON! Tap Play or Calibrate next to your piano.');
     await enterFullscreenLandscape();
     this.resizeCanvases();
-    if (enableMic && (await this.ensureMicActive())) this.hud.showToast('Piano Mic ON! Tap Play or Calibrate next to your piano.');
   }
 
   private async ensureMicActive(): Promise<boolean> {
