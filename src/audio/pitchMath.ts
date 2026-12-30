@@ -115,7 +115,7 @@ export function detectSpectralFundamental(
   for (let i = minPeakBin; i < magDb.length; i++) {
     if (magDb[i] > peakDb) peakDb = magDb[i];
   }
-  if (peakDb < -62) return null;
+  if (peakDb < -52) return null;
 
   const floorDb = peakDb - 34;
   let bestMidi = -1;
@@ -125,12 +125,6 @@ export function detectSpectralFundamental(
     const f0 = midiToFreq(midi, centsOffset);
     const db1 = samplePeakDb(magDb, f0, sampleRate, fftSize);
     if (db1 < floorDb + 8) continue; // Must have a real fundamental peak!
-
-    // Piano harmonic-comb sharpness check: reject broadband human voice formants & room chatter
-    const valleyLow = samplePeakDb(magDb, f0 * 0.78, sampleRate, fftSize);
-    const valleyHigh = samplePeakDb(magDb, f0 * 1.38, sampleRate, fftSize);
-    const valleyDb = Math.max(valleyLow, valleyHigh);
-    if (db1 - valleyDb < 9.5) continue;
 
     const db2 = samplePeakDb(magDb, f0 * 2, sampleRate, fftSize);
     const db3 = samplePeakDb(magDb, f0 * 3, sampleRate, fftSize);
@@ -167,13 +161,11 @@ export function detectSpectralFundamental(
   const nominalFreq = midiToFreq(bestMidi, centsOffset);
   const refinedFreq = parabolicPeakFreq(magDb, nominalFreq, sampleRate, fftSize);
   const midiFloat = freqToMidiFloat(refinedFreq, centsOffset);
-  const centsError = (midiFloat - bestMidi) * 100;
-  if (Math.abs(centsError) > 40) return null;
   return {
     midi: bestMidi,
     freq: refinedFreq,
     confidence: Math.min(1, bestScore / 30),
-    centsError,
+    centsError: (midiFloat - bestMidi) * 100,
   };
 }
 
@@ -192,7 +184,7 @@ export function detectPolyphonicMidis(
   for (let i = minPeakBin; i < magDb.length; i++) {
     if (magDb[i] > peakDb) peakDb = magDb[i];
   }
-  if (peakDb < -62) return [];
+  if (peakDb < -52) return [];
 
   const floorDb = peakDb - 34;
   const scores: Array<{ midi: number; score: number }> = [];
@@ -202,11 +194,6 @@ export function detectPolyphonicMidis(
     const f0 = midiToFreq(midi, centsOffset);
     const db1 = samplePeakDb(magDb, f0, sampleRate, fftSize);
     if (db1 < floorDb + 9) continue;
-
-    // Reject broadband voice formants (high energy on both sides) without masking adjacent chord tones
-    const valleyLow = samplePeakDb(magDb, f0 * 0.945, sampleRate, fftSize);
-    const valleyHigh = samplePeakDb(magDb, f0 * 1.058, sampleRate, fftSize);
-    if (db1 - Math.min(valleyLow, valleyHigh) < 8.5) continue;
 
     const db2 = samplePeakDb(magDb, f0 * 2, sampleRate, fftSize);
     const db3 = samplePeakDb(magDb, f0 * 3, sampleRate, fftSize);
@@ -239,12 +226,27 @@ export function detectPolyphonicMidis(
   return picked.sort((a, b) => a - b);
 }
 
-// ===== CALIBRATION HELPER (C4 OR ANY C OCTAVE) =====
+// ===== CALIBRATION HELPERS (GUITAR-TUNER 8-KEY & C4) =====
 export interface CalibrationPitchCheck {
   midi: number;
   isMiddleC: boolean;
   isAnyC: boolean;
   centsOffset: number;
+}
+
+export function evaluateTargetKeyTuning(
+  detectedFreq: number,
+  targetMidi: number
+): { matched: boolean; detectedMidi: number; centsOffset: number } | null {
+  if (detectedFreq < 60 || detectedFreq > 2200) return null;
+  const midiFloat = freqToMidiFloat(detectedFreq, 0);
+  const detectedMidi = Math.round(midiFloat);
+  const diffCents = Math.round((midiFloat - targetMidi) * 1000) / 10;
+  return {
+    matched: Math.abs(diffCents) <= 55,
+    detectedMidi,
+    centsOffset: diffCents,
+  };
 }
 
 export function evaluateCalibrationPitch(detectedFreq: number): CalibrationPitchCheck | null {

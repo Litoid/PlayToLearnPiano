@@ -158,6 +158,7 @@ class PianatorApp {
       onToggleMidi: () => void this.phase4.toggleMidiPopover(), isMidiOn: () => this.phase4.midi.isConnected(),
       onCalibrate: () => void this.openCalibration(), onOpenLegend: () => this.overlays.legendModal.open(),
     });
+    this.overlays.calibrationModal.bindTunerHandlers({ onVolumeThreshold: (g) => this.mic.setVolumeThreshold(g), onApplyTuning: (c) => this.mic.setCentsOffset(c) });
 
     this.loadSong(this.currentSong);
     this.bindGlobalListeners();

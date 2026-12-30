@@ -3,6 +3,7 @@ import { ICONS } from '../assets/mascot';
 import type { SongCatalog } from '../data/songCatalog';
 import { parseMidiFile } from '../importers/midiImporter';
 import { parseMusicXml } from '../importers/musicXmlImporter';
+import { parseSheetImageFile } from '../importers/sheetImageImporter';
 import {
   filterSongsByMastery,
   pickWeakestSong,
@@ -95,8 +96,10 @@ export class SongLibraryModal {
       } else if (lower.endsWith('.xml') || lower.endsWith('.musicxml')) {
         const txt = await file.text();
         track = parseMusicXml(txt, file.name);
+      } else if (/\.(png|jpe?g|webp)$/.test(lower) || file.type.startsWith('image/')) {
+        track = await parseSheetImageFile(file);
       } else {
-        throw new Error('Please choose a .mid, .midi, .xml, or .musicxml file.');
+        throw new Error('Choose a .mid, .xml, .musicxml, or sheet image (.png/.jpg/.webp).');
       }
       this.onImportTrack(track);
       this.close();
@@ -157,9 +160,9 @@ export class SongLibraryModal {
                     </button>`
                   : ''
               }
-              <label class="pill-btn accent elastic" title="Import MIDI or MusicXML">
+              <label class="pill-btn accent elastic" title="Import MIDI, MusicXML, or Sheet Image (PNG/JPG)">
                 ${ICONS.upload}<span>Import</span>
-                <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml" style="display:none" />
+                <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml,.png,.jpg,.jpeg,.webp,image/*" style="display:none" />
               </label>
             </div>
             ${this.importError ? `<div class="profile-alert" role="alert">${this.escapeHtml(this.importError)}</div>` : ''}

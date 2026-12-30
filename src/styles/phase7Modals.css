@@ -162,3 +162,133 @@
     border-bottom: 1px solid rgba(148, 163, 184, 0.16);
   }
 }
+
+/* ===== 8-KEY GUITAR-TUNER PIANO & VOLUME GATE MODAL ===== */
+.tuner-modal {
+  max-width: 560px;
+}
+.tuner-meter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #090e1a;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.tuner-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gate-state-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #94a3b8;
+}
+.gate-state-pill.live {
+  background: rgba(52, 211, 153, 0.22);
+  color: #6ee7b7;
+}
+.gate-track {
+  position: relative;
+  height: 12px;
+}
+.gate-track .meter-fill {
+  background: #64748b;
+}
+.gate-track .meter-fill.above-gate {
+  background: linear-gradient(90deg, #34d399, #38bdf8);
+}
+.meter-gate-line {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: #ff3b4e;
+  box-shadow: 0 0 8px rgba(255, 59, 78, 0.9);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tuner-meter-card input[type='range'] {
+  width: 100%;
+  accent-color: #ff3b4e;
+}
+.tuner-gauge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.tuner-rail {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.tuner-center-zone {
+  position: absolute;
+  left: 38%;
+  width: 24%;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.25);
+}
+.tuner-needle {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fbbf24;
+  transform: translate(-50%, -50%);
+  transition: left 0.07s linear, background-color 0.12s ease;
+}
+.tuner-needle.in-tune {
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+}
+.tuner-piano-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+.tuner-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  padding: 6px 2px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 2px solid #94a3b8;
+  font-weight: 900;
+}
+.tuner-key.active {
+  border-color: #38bdf8;
+  background: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+.tuner-key.tuned {
+  border-color: #34d399;
+  background: #d1fae5;
+}
+.tuner-key-lbl {
+  font-size: 12px;
+}
+.tuner-key-badge {
+  font-size: 9px;
+  font-weight: 800;
+  color: #334155;
+}

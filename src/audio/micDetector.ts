@@ -32,8 +32,8 @@ export class AcousticMicDetector {
   private rafId: number | null = null;
   private running = false;
 
-  private noiseFloorRms = 0.014;
-  private sensitivity = 1.0; // 0.6 (less sensitive) to 1.8 (more sensitive)
+  private noiseFloorRms = 0.032; // Direct volume gate threshold (ignores quiet room / far sounds)
+  private sensitivity = 1.0; // 0.5 to 2.0 multiplier
   private centsOffset = 0;
   private expectedMidis: number[] = [];
   private polyphonicMode = false;
@@ -73,16 +73,25 @@ export class AcousticMicDetector {
     return this.sensitivity;
   }
 
+  public setVolumeThreshold(rmsGate: number): void {
+    this.noiseFloorRms = Math.max(0.008, Math.min(0.16, rmsGate));
+  }
+
+  public setCentsOffset(cents: number): void {
+    this.centsOffset = Math.max(-100, Math.min(100, Math.round(cents * 10) / 10));
+  }
+
   public resetCalibration(): void {
     this.centsOffset = 0;
-    this.noiseFloorRms = 0.014;
+    this.noiseFloorRms = 0.032;
+    this.sensitivity = 1.0;
     this.calibrating = false;
     this.callbacks.onCalibrationUpdate({
       phase: 'done',
       noiseFloorRms: this.noiseFloorRms,
       centsOffset: 0,
       progress: 1,
-      message: 'Reset to standard A4 = 440Hz.',
+      message: 'Reset to standard A4 = 440Hz & default volume gate.',
     });
   }
 
@@ -93,7 +102,7 @@ export class AcousticMicDetector {
   public applyCalibration(cal: { centsOffset: number; sensitivity: number; noiseFloorRms: number }): void {
     this.centsOffset = Math.max(-100, Math.min(100, cal.centsOffset));
     this.sensitivity = Math.max(0.5, Math.min(2.0, cal.sensitivity));
-    if (cal.noiseFloorRms > 0 && cal.noiseFloorRms <= 0.5) {
+    if (cal.noiseFloorRms >= 0.008 && cal.noiseFloorRms <= 0.25) {
       this.noiseFloorRms = cal.noiseFloorRms;
     }
   }
@@ -158,7 +167,7 @@ export class AcousticMicDetector {
     this.callbacks.onNotesChanged(new Set(), [], { rms: 0, noiseFloorRms: this.noiseFloorRms, heardPitch: null });
   }
 
-  // ===== INTERACTIVE EVENT-DRIVEN CALIBRATION =====
+  // ===== INTERACTIVE ROOM NOISE AUTO-GATE =====
   public async startCalibration(): Promise<void> {
     if (!this.running) {
       const ok = await this.start();
@@ -174,7 +183,7 @@ export class AcousticMicDetector {
       noiseFloorRms: this.noiseFloorRms,
       centsOffset: this.centsOffset,
       progress: 0,
-      message: 'Step 1/2: Measuring quiet room floor (1.2s)...',
+      message: 'Stay quiet for 1.2s — measuring room silence to set volume gate...',
     });
   }
 
@@ -189,53 +198,56 @@ export class AcousticMicDetector {
     this.analyser.getFloatTimeDomainData(this.timeBuf);
     this.analyser.getFloatFrequencyData(this.freqBuf);
     const rms = computeRms(this.timeBuf);
-    const isSharpOnset = rms > Math.max(0.016, this.prevRms * 1.42);
+    const effectiveGate = Math.max(0.008, this.noiseFloorRms / this.sensitivity);
+    const isSharpOnset = rms > Math.max(effectiveGate, this.prevRms * 1.42);
     this.prevRms = rms * 0.7 + this.prevRms * 0.3;
     const sampleRate = this.ctx.sampleRate;
-    const effectiveFloor = this.noiseFloorRms / this.sensitivity;
 
-    const primaryPitch = this.detectPrimaryPitch(rms, sampleRate, effectiveFloor, this.calibrating ? 0 : this.centsOffset);
+    const primaryPitch =
+      rms >= effectiveGate
+        ? this.detectPrimaryPitch(rms, sampleRate, effectiveGate, this.calibrating ? 0 : this.centsOffset)
+        : null;
 
     if (this.calibrating) {
       this.stepCalibration(rms, primaryPitch);
-      this.callbacks.onNotesChanged(new Set(), [], { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
+      this.callbacks.onNotesChanged(new Set(), [], { rms, noiseFloorRms: effectiveGate, heardPitch: primaryPitch });
       this.rafId = requestAnimationFrame(this.loop);
       return;
     }
 
     const detected = new Set<number>();
-    if (primaryPitch && primaryPitch.confidence >= 0.58) {
-      detected.add(primaryPitch.midi);
+    if (rms >= effectiveGate) {
+      if (primaryPitch && primaryPitch.confidence >= 0.55) {
+        detected.add(primaryPitch.midi);
+      }
+      if (this.polyphonicMode || this.expectedMidis.length > 1) {
+        const poly = detectPolyphonicMidis(
+          this.freqBuf,
+          sampleRate,
+          this.analyser.fftSize,
+          this.centsOffset,
+          this.expectedMidis
+        );
+        for (const m of poly) detected.add(m);
+      }
     }
 
-    if ((this.polyphonicMode || this.expectedMidis.length > 1) && rms > Math.max(0.015, effectiveFloor * 2.2)) {
-      const poly = detectPolyphonicMidis(
-        this.freqBuf,
-        sampleRate,
-        this.analyser.fftSize,
-        this.centsOffset,
-        this.expectedMidis
-      );
-      for (const m of poly) detected.add(m);
-    }
-
-    this.applyHysteresis(detected, isSharpOnset, { rms, noiseFloorRms: effectiveFloor, heardPitch: primaryPitch });
+    this.applyHysteresis(detected, isSharpOnset, { rms, noiseFloorRms: effectiveGate, heardPitch: primaryPitch });
     this.rafId = requestAnimationFrame(this.loop);
   };
 
-  private detectPrimaryPitch(rms: number, sampleRate: number, floor: number, cents: number): DetectedPitch | null {
-    if (!this.analyser || rms < Math.max(0.012, floor * 2.2)) return null;
+  private detectPrimaryPitch(rms: number, sampleRate: number, gate: number, cents: number): DetectedPitch | null {
+    if (!this.analyser || rms < gate) return null;
 
-    // Spectral harmonic-comb filters out broadband human speech formants & upright subharmonic ghosts
     const spec = detectSpectralFundamental(this.freqBuf, sampleRate, this.analyser.fftSize, cents);
-    if (!spec) return null;
-    const yin = detectYinPitch(this.timeBuf, sampleRate, floor, cents);
+    const yin = detectYinPitch(this.timeBuf, sampleRate, gate * 0.45, cents);
 
-    if (yin) {
-      if (spec.midi === yin.midi && Math.abs(yin.centsError) <= 38) return yin;
+    if (spec && yin) {
+      if (spec.midi === yin.midi) return yin;
       if (spec.midi - yin.midi === 12 || spec.midi - yin.midi === 24) return spec;
+      return spec.confidence >= yin.confidence ? spec : yin;
     }
-    return spec;
+    return spec ?? yin;
   }
 
   private stepCalibration(rms: number, heardPitch: DetectedPitch | null): void {
@@ -254,8 +266,17 @@ export class AcousticMicDetector {
 
     if (this.noiseSamples.length > 0) {
       const avg = this.noiseSamples.reduce((a, b) => a + b, 0) / this.noiseSamples.length;
-      this.noiseFloorRms = Math.max(0.006, Math.min(0.075, avg * 1.3));
+      this.noiseFloorRms = Math.max(0.018, Math.min(0.14, avg * 2.4));
       this.noiseSamples = [];
+      this.calibrating = false;
+      this.callbacks.onCalibrationUpdate({
+        phase: 'done',
+        noiseFloorRms: this.noiseFloorRms,
+        centsOffset: this.centsOffset,
+        progress: 1,
+        message: `Room gate locked at ${Math.round(this.noiseFloorRms * 1000)}! Now tap keys C4–C5 below to tune.`,
+      });
+      return;
     }
 
     // Step 2: Wait actively for Middle C (C4), up to 12 seconds!

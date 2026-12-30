@@ -191,15 +191,37 @@ describe('Polyphonic mic detector handles simultaneous Hard-mode notes without t
     expect(detected).toContain(64);
   });
 
-  it('rejects broadband human-voice formants while accepting sharp piano harmonics', async () => {
-    const { detectSpectralFundamental } = await import('../src/audio/pitchMath');
-    const sampleRate = 48000;
-    const fftSize = 8192;
-    // Broadband noisy voice formant around 261Hz (high inter-harmonic valley floor)
-    const voiceMag = new Float32Array(fftSize / 2).fill(-36);
-    const f0Bin = Math.round((261.63 * fftSize) / sampleRate);
-    voiceMag[f0Bin] = -31; // Only 5 dB above broadband formant floor
-    expect(detectSpectralFundamental(voiceMag, sampleRate, fftSize)).toBeNull();
+  it('evaluates 8-key Octave-4 guitar-tuner pitch accuracy accurately', async () => {
+    const { evaluateTargetKeyTuning } = await import('../src/audio/pitchMath');
+    const c4InTune = evaluateTargetKeyTuning(261.63, 60);
+    expect(c4InTune?.matched).toBe(true);
+    expect(Math.abs(c4InTune?.centsOffset ?? 99)).toBeLessThan(2);
+
+    const wrongKey = evaluateTargetKeyTuning(329.63, 60); // E4 when targeting C4
+    expect(wrongKey?.matched).toBe(false);
+    expect(wrongKey?.detectedMidi).toBe(64);
+  });
+
+  it('scans a sheet-music image grayscale grid with 5 staff lines and noteheads into a playable SongTrack', async () => {
+    const { extractNotesFromGrayscaleGrid } = await import('../src/importers/sheetImageImporter');
+    const w = 240;
+    const h = 120;
+    const luma = new Uint8Array(w * h).fill(250);
+    // Draw 5 treble staff lines at y = 30, 40, 50, 60, 70
+    for (const sy of [30, 40, 50, 60, 70]) {
+      for (let x = 10; x < w - 10; x++) luma[sy * w + x] = 20;
+    }
+    // Draw 3 dark noteheads at x = 60 (y=70 -> E4), x = 110 (y=60 -> G4), x = 160 (y=50 -> B4)
+    for (const [nx, ny] of [[60, 70], [110, 60], [160, 50]]) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -5; dx <= 5; dx++) luma[(ny + dy) * w + (nx + dx)] = 15;
+      }
+    }
+
+    const track = extractNotesFromGrayscaleGrid(luma, w, h, 'zelda_score.png');
+    expect(track.title).toBe('zelda score');
+    expect(track.notes.length).toBeGreaterThanOrEqual(3);
+    expect(track.isCustom).toBe(true);
   });
 
   it('requires key release or fresh re-strike for consecutive identical notes in Wait mode', async () => {
