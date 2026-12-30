@@ -369,7 +369,7 @@ class PianatorApp {
       const step = this.session.tick(dtSec, activeInput, triggers, nowMs);
       this.visibleRange = this.camera.update(this.adaptedNotes, this.session.mode, this.session.playhead, dtSec);
       const expectedMidis = step.waitingForNotes.map((n) => n.midi);
-      this.mic.setDetectionHints(expectedMidis, this.difficulty !== 'easy' || expectedMidis.length > 1 || this.session.mode === 'free' || this.phase7.isWarmupOpen());
+      this.mic.setDetectionHints(expectedMidis, expectedMidis.length > 1 || this.session.mode === 'free' || this.phase7.isWarmupOpen());
       for (const hit of step.matchedNotes) { this.canvasView.triggerHitEffect(hit, this.session.stats.lastJudgment?.toUpperCase()); this.hud.setMascotMood('happy'); this.phase5.analytics.recordNoteOutcome(hit.midi, true); }
       for (const wrong of step.wrongMidis) { this.canvasView.triggerWrongEffect(wrong); this.hud.setMascotMood('oops'); this.phase5.analytics.recordNoteOutcome(wrong, false); }
       this.phase3.onFrameStep(step, activeInput, nowMs);

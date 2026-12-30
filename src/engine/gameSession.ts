@@ -207,8 +207,13 @@ export class PianoGameSession {
     }
 
     // Flag any newly played key that does NOT belong to the expected chord/note
+    // (ignore acoustic upper harmonic overtones +12/+19/+24 of an expected note)
     for (const trig of newlyTriggered) {
       if (!clusterMidiSet.has(trig)) {
+        const isExpectedOvertone = [...clusterMidiSet].some(
+          (m) => trig - m === 12 || trig - m === 19 || trig - m === 24
+        );
+        if (isExpectedOvertone) continue;
         wrongMidis.push(trig);
         this.wrongKeyFlashUntil.set(trig, nowMs + 480);
         this.stats.wrongKeys += 1;

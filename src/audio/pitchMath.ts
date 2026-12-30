@@ -210,18 +210,20 @@ export function detectPolyphonicMidis(
   if (scores.length === 0) return [];
 
   const topScore = scores[0].score;
-  const baseThreshold = Math.max(10, topScore * 0.42);
+  const baseThreshold = Math.max(10, topScore * 0.45);
   const expectedThreshold = Math.max(9, topScore * 0.34);
+  const maxNotes = expectedSet.size > 1 ? Math.min(5, expectedSet.size + 1) : 3;
+  const HARMONIC_DELTAS = new Set([12, 19, 24, 28, 31]);
   const picked: number[] = [];
 
   for (const item of scores) {
     const req = expectedSet.has(item.midi) ? expectedThreshold : baseThreshold;
-    if (item.score < req || picked.length >= 5) continue;
-    const isOctaveGhost = picked.some(
-      (p) => (item.midi - p === 12 || item.midi - p === 19) && !expectedSet.has(item.midi) && item.score < topScore * 0.62
+    if (item.score < req || picked.length >= maxNotes) continue;
+    const isHarmonicOvertone = picked.some(
+      (p) => HARMONIC_DELTAS.has(item.midi - p) && !expectedSet.has(item.midi)
     );
     const isAdjacentLeak = picked.some((p) => Math.abs(item.midi - p) === 1 && !expectedSet.has(item.midi));
-    if (!isOctaveGhost && !isAdjacentLeak) picked.push(item.midi);
+    if (!isHarmonicOvertone && !isAdjacentLeak) picked.push(item.midi);
   }
   return picked.sort((a, b) => a - b);
 }

@@ -78,12 +78,14 @@ export class CalibrationModal {
     this.overlay.innerHTML = `
       <div class="modal-card cal-modal tuner-modal">
         <div class="modal-header">
-          <div class="brand-inline">${renderMascotSvg('listening', 26, false)}<h2>Piano Tuner &amp; Mic Gate</h2></div>
+          <div class="brand-inline">
+            ${renderMascotSvg('listening', 24, false)}
+            <h2>Piano Tuner &amp; Mic Gate</h2>
+            <span class="tuner-header-pill" id="calStatusText">0/8 • 0¢</span>
+          </div>
           <button class="icon-btn elastic" data-act="close" aria-label="Close">${ICONS.close}</button>
         </div>
-        <div class="cal-body">
-          <div class="cal-status" id="calStatusText">1) Adjust <strong>Mic Volume Gate</strong> above room silence. 2) Tap any key below and play it on your piano!</div>
-
+        <div class="cal-body tuner-compact-body">
           <div class="tuner-meter-card">
             <div class="tuner-meter-head">
               <span>Mic Volume Gate (<b id="calGateVal">32</b>)</span>
@@ -116,9 +118,9 @@ export class CalibrationModal {
           </div>
 
           <div class="cal-actions">
-            <button class="pill-btn accent elastic" data-act="start">${ICONS.tune}<span>Auto-Set Quiet Gate</span></button>
-            <button class="pill-btn elastic" data-act="reset">Reset</button>
-            <button class="pill-btn primary elastic" data-act="done">${ICONS.check}<span>Done</span></button>
+            <button class="pill-btn sm accent elastic" data-act="start">${ICONS.tune}<span>Auto-Set Quiet Gate</span></button>
+            <button class="pill-btn sm elastic" data-act="reset">Reset</button>
+            <button class="pill-btn sm primary elastic" data-act="done">${ICONS.check}<span>Done</span></button>
           </div>
         </div>
       </div>
@@ -258,7 +260,7 @@ export class CalibrationModal {
 
         const status = this.overlay.querySelector('#calStatusText');
         if (status) {
-          status.textContent = `Calibrated ${this.calibratedKeys.size}/8 keys • Piano offset: ${globalOffset >= 0 ? '+' : ''}${Math.round(globalOffset)}¢`;
+          status.textContent = `${this.calibratedKeys.size}/8 • ${globalOffset >= 0 ? '+' : ''}${Math.round(globalOffset)}¢`;
         }
       }
     } else if (freqEl) {

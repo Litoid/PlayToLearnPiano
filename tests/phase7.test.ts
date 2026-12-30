@@ -191,6 +191,20 @@ describe('Polyphonic mic detector handles simultaneous Hard-mode notes without t
     expect(detected).toContain(64);
   });
 
+  it('suppresses acoustic C5/G5/C6 overtones of a single C4 piano string so 1 key never triggers 4 ghost notes', () => {
+    const sampleRate = 48000;
+    const fftSize = 8192;
+    const magDb = new Float32Array(fftSize / 2).fill(-95);
+    const f0 = midiToFreq(60); // Single C4 key struck on upright piano
+    // Strong fundamental + 2nd (C5), 3rd (G5), 4th (C6), 5th (E6) harmonics
+    for (const [h, db] of [[1, -18], [2, -20], [3, -22], [4, -24], [5, -26]] as const) {
+      const bin = Math.round((f0 * h * fftSize) / sampleRate);
+      if (bin > 1 && bin < magDb.length - 1) magDb[bin] = db;
+    }
+    const detected = detectPolyphonicMidis(magDb, sampleRate, fftSize, 0, [60]);
+    expect(detected).toEqual([60]);
+  });
+
   it('evaluates 8-key Octave-4 guitar-tuner pitch accuracy accurately', async () => {
     const { evaluateTargetKeyTuning } = await import('../src/audio/pitchMath');
     const c4InTune = evaluateTargetKeyTuning(261.63, 60);
