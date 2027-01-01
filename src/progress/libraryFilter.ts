@@ -4,7 +4,7 @@ import type { SongTrack } from '../types/piano';
 import { computeMasteryStars, type SongMasteryRecord } from './practiceAnalytics';
 
 // ===== TYPES =====
-export type MasteryFilter = 'all' | 'unplayed' | 'in_progress' | 'mastered';
+export type MasteryFilter = 'all' | 'favorites' | 'unplayed' | 'in_progress' | 'mastered';
 
 export interface SongMasteryView {
   stars: 0 | 1 | 2 | 3;
@@ -46,9 +46,13 @@ export function filterSongsByMastery(
   songs: SongTrack[],
   filter: MasteryFilter,
   masteryMap: Record<string, SongMasteryRecord>,
-  cloudScores: Map<string, SongScoreRecord>
+  cloudScores: Map<string, SongScoreRecord>,
+  favoriteIds?: Set<string>
 ): SongTrack[] {
   if (filter === 'all') return songs;
+  if (filter === 'favorites') {
+    return favoriteIds ? songs.filter((song) => favoriteIds.has(song.id)) : [];
+  }
   return songs.filter((song) => {
     const view = resolveSongMastery(song.id, masteryMap, cloudScores);
     if (filter === 'unplayed') return !view.played;

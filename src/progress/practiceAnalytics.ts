@@ -7,6 +7,8 @@ import {
   type PracticeProgressData,
   type PracticeProgressStore,
 } from './practiceProgress';
+import { sanitizeSetlistData, type PracticeSetlistData } from './practiceSetlist';
+import { sanitizeWarmupStatsData, type WarmupStatsData } from './warmupStats';
 
 // ===== TYPES =====
 export interface SongMasteryRecord {
@@ -54,12 +56,19 @@ export interface PracticeAnalyticsData {
   sightSpeedSamples: SightSpeedSample[];
 }
 
+export interface ProgressBackupExtras {
+  setlist?: PracticeSetlistData;
+  warmup?: WarmupStatsData;
+}
+
 export interface ProgressBackupEnvelope {
   app: 'pianator-play-to-learn';
   version: 1;
   exportedAt: string;
   progress: PracticeProgressData;
   analytics: PracticeAnalyticsData;
+  setlist?: PracticeSetlistData;
+  warmup?: WarmupStatsData;
 }
 
 const ANALYTICS_STORAGE_KEY = 'pianator_practice_analytics_v1';
@@ -132,20 +141,28 @@ export function computeSightSpeedTrend(samples: SightSpeedSample[]): SightSpeedT
 }
 
 // ===== JSON BACKUP EXPORT & VALIDATION =====
-export function buildBackupJson(progress: PracticeProgressData, analytics: PracticeAnalyticsData): string {
+export function buildBackupJson(
+  progress: PracticeProgressData,
+  analytics: PracticeAnalyticsData,
+  extras?: ProgressBackupExtras
+): string {
   const payload: ProgressBackupEnvelope = {
     app: 'pianator-play-to-learn',
     version: 1,
     exportedAt: new Date().toISOString(),
     progress: { ...progress, dailyLog: pruneDailyLog(progress.dailyLog) },
     analytics,
+    ...(extras?.setlist ? { setlist: sanitizeSetlistData(extras.setlist) } : {}),
+    ...(extras?.warmup ? { warmup: sanitizeWarmupStatsData(extras.warmup) } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }
 
 export function parseAndValidateBackupJson(
   raw: string
-): { ok: true; progress: PracticeProgressData; analytics: PracticeAnalyticsData } | { ok: false; error: string } {
+):
+  | { ok: true; progress: PracticeProgressData; analytics: PracticeAnalyticsData; extras: ProgressBackupExtras }
+  | { ok: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -174,7 +191,11 @@ export function parseAndValidateBackupJson(
   };
 
   const analytics = sanitizeAnalyticsData(env.analytics);
-  return { ok: true, progress, analytics };
+  const extras: ProgressBackupExtras = {
+    ...(env.setlist ? { setlist: sanitizeSetlistData(env.setlist) } : {}),
+    ...(env.warmup ? { warmup: sanitizeWarmupStatsData(env.warmup) } : {}),
+  };
+  return { ok: true, progress, analytics, extras };
 }
 
 function sanitizeAnalyticsData(raw: unknown): PracticeAnalyticsData {
@@ -306,21 +327,23 @@ export class PracticeAnalyticsStore {
     this.emit();
   }
 
-  public exportBackup(progressStore: PracticeProgressStore): string {
-    return buildBackupJson(progressStore.getData(), this.data);
+  public exportBackup(progressStore: PracticeProgressStore, extras?: ProgressBackupExtras): string {
+    return buildBackupJson(progressStore.getData(), this.data, extras);
   }
 
   public restoreBackup(
     rawJson: string,
-    progressStore: PracticeProgressStore
-  ): { ok: true; songCount: number } | { ok: false; error: string } {
+    progressStore: PracticeProgressStore,
+    onExtrasRestored?: (extras: ProgressBackupExtras) => void
+  ): { ok: true; songCount: number; extras: ProgressBackupExtras } | { ok: false; error: string } {
     const res = parseAndValidateBackupJson(rawJson);
     if (!res.ok) return res;
     progressStore.replaceFromBackup(res.progress);
     this.data = res.analytics;
     this.saveLocal();
     this.emit();
-    return { ok: true, songCount: Object.keys(res.analytics.songMastery).length };
+    onExtrasRestored?.(res.extras);
+    return { ok: true, songCount: Object.keys(res.analytics.songMastery).length, extras: res.extras };
   }
 
   public notify(): void {

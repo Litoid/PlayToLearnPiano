@@ -36,6 +36,7 @@ export interface HudCallbacks {
   onToggleMetronome: () => void;
   onToggleSustain: () => void;
   onOpenWarmup?: () => void;
+  onToggleBacking?: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -111,6 +112,9 @@ export class TopHud {
             <button class="seg-btn active elastic" data-hand="both">L+R</button>
             <button class="seg-btn hand-r elastic" data-hand="R">R</button>
           </div>
+          <button class="pill-btn backing-btn elastic hidden" id="btnBackingToggle" title="Auto-play opposite hand" aria-pressed="true">
+            <span class="backing-icon" aria-hidden="true">♪</span><span id="backingBtnLabel">Auto L</span>
+          </button>
           <span class="hud-sep sm" aria-hidden="true"></span>
           <div class="seg-control compact diff-control" id="diffControl" title="Difficulty">
             <button class="seg-btn elastic" data-diff="easy">Easy</button>
@@ -137,48 +141,45 @@ export class TopHud {
     this.bindEvents();
   }
 
-  public getTimelineSlot(): HTMLElement {
-    return this.root.querySelector('#timelineSlot') as HTMLElement;
-  }
-
+  public getTimelineSlot(): HTMLElement { return this.root.querySelector('#timelineSlot') as HTMLElement; }
   public setMascotMood(mood: MascotMood): void {
     const slot = this.root.querySelector('#mascotSlot');
     if (slot) slot.innerHTML = renderMascotSvg(mood, 30);
   }
-
   public setSongTitle(title: string): void {
     const btn = this.root.querySelector('#btnLibrary') as HTMLElement | null;
     if (btn) btn.title = `Score Library — ${title}`;
   }
-
-  public setWarmupActive(active: boolean): void {
-    this.root.querySelector('#btnWarmup')?.classList.toggle('warmup-on', active);
-  }
-
+  public setWarmupActive(active: boolean): void { this.root.querySelector('#btnWarmup')?.classList.toggle('warmup-on', active); }
   public setPlaying(playing: boolean): void {
     const btn = this.root.querySelector('#btnPlayPause');
     if (btn) btn.innerHTML = playing ? ICONS.pause : ICONS.play;
   }
-
   public setMode(mode: PlayMode): void {
-    this.root.querySelectorAll('#modeControl [data-mode]').forEach((b) => {
-      b.classList.toggle('active', (b as HTMLElement).dataset.mode === mode);
-    });
+    this.root.querySelectorAll('#modeControl [data-mode]').forEach((b) => b.classList.toggle('active', (b as HTMLElement).dataset.mode === mode));
     this.root.querySelector('#practiceControls')?.classList.toggle('hidden', mode === 'free');
     this.root.querySelector('#freeControls')?.classList.toggle('hidden', mode !== 'free');
     this.root.querySelector('#timelineSlotWrap')?.classList.toggle('hidden', mode === 'free');
   }
-
   public setDifficulty(diff: Difficulty): void {
-    this.root.querySelectorAll('#diffControl [data-diff]').forEach((b) => {
-      b.classList.toggle('active', (b as HTMLElement).dataset.diff === diff);
-    });
+    this.root.querySelectorAll('#diffControl [data-diff]').forEach((b) => b.classList.toggle('active', (b as HTMLElement).dataset.diff === diff));
+  }
+  public setHandFilter(hand: HandFilter): void {
+    this.root.querySelectorAll('#handControl [data-hand]').forEach((b) => b.classList.toggle('active', (b as HTMLElement).dataset.hand === hand));
   }
 
-  public setHandFilter(hand: HandFilter): void {
-    this.root.querySelectorAll('#handControl [data-hand]').forEach((b) => {
-      b.classList.toggle('active', (b as HTMLElement).dataset.hand === hand);
-    });
+  public setBackingState(hand: HandFilter, enabled: boolean, available: boolean): void {
+    const btn = this.root.querySelector('#btnBackingToggle') as HTMLButtonElement | null;
+    const lbl = this.root.querySelector('#backingBtnLabel');
+    if (!btn || !lbl) return;
+    const solo = hand !== 'both';
+    const opp = hand === 'R' ? 'L' : 'R';
+    btn.classList.toggle('hidden', !solo);
+    btn.classList.toggle('backing-on', solo && enabled && available);
+    btn.disabled = solo && !available;
+    btn.setAttribute('aria-pressed', String(enabled && available));
+    lbl.textContent = available ? `Auto ${opp}` : `No ${opp}`;
+    btn.title = available ? `Auto-play ${opp === 'L' ? 'Left' : 'Right'} Hand (${enabled ? 'ON' : 'OFF'})` : `No ${opp === 'L' ? 'Left' : 'Right'} Hand notes in this song`;
   }
 
   public setSpeed(speed: number): void {
@@ -305,6 +306,7 @@ export class TopHud {
     this.root.querySelector('#btnRestart')?.addEventListener('click', () => this.callbacks.onRestart());
     this.root.querySelector('#btnLibrary')?.addEventListener('click', () => this.callbacks.onOpenLibrary());
     this.root.querySelector('#btnWarmup')?.addEventListener('click', () => this.callbacks.onOpenWarmup?.());
+    this.root.querySelector('#btnBackingToggle')?.addEventListener('click', () => this.callbacks.onToggleBacking?.());
     this.root.querySelector('#btnZoomIn')?.addEventListener('click', () => this.callbacks.onZoomIn());
     this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
     this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());

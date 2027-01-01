@@ -1,11 +1,13 @@
 // made by alienGraphs | Compact icon-first Settings, Tools, Cloud Sync, streaks, mastery analytics, and JSON backup modal
 import { ICONS, renderMascotSvg } from '../assets/mascot';
 import { getStandaloneBrowserUrl } from '../cloud/firebaseClient';
+import type { WarmupMasterySummary } from '../progress/nextStepRecommender';
 import type { PracticeAnalyticsData } from '../progress/practiceAnalytics';
 import type { PracticeProgressData, StreakSummary } from '../progress/practiceProgress';
 import type { CloudSyncSnapshot } from '../types/cloud';
 import { renderProfileAnalyticsSection } from './profileAnalyticsSection';
 import { renderProfileProgressSection } from './profileProgressSection';
+import { renderWarmupMasteryCard } from './profileWarmupCard';
 
 // ===== QUICK TOOLS HANDLERS =====
 export interface SettingsQuickTools {
@@ -29,6 +31,7 @@ export class ProfileModal {
   private progress: PracticeProgressData | null = null;
   private streakSummary: StreakSummary | null = null;
   private analytics: PracticeAnalyticsData | null = null;
+  private warmupMastery: WarmupMasterySummary | null = null;
   private isOpen = false;
   private onSignIn: () => Promise<void>;
   private onSignOut: () => Promise<void>;
@@ -36,6 +39,7 @@ export class ProfileModal {
   private onSetDailyGoal: ((mins: number) => void) | null = null;
   private onExportBackup: (() => void) | null = null;
   private onImportBackup: ((rawJson: string) => void) | null = null;
+  private onNextStepAction: ((kind: string, songId?: string) => void) | null = null;
   private quickTools: SettingsQuickTools | null = null;
 
   constructor(
@@ -69,6 +73,15 @@ export class ProfileModal {
   public bindAnalyticsHandlers(handlers: { onExportBackup: () => void; onImportBackup: (rawJson: string) => void }): void {
     this.onExportBackup = handlers.onExportBackup;
     this.onImportBackup = handlers.onImportBackup;
+  }
+
+  public bindNextStepHandler(handler: (kind: string, songId?: string) => void): void {
+    this.onNextStepAction = handler;
+  }
+
+  public updateWarmupMastery(summary: WarmupMasterySummary): void {
+    this.warmupMastery = summary;
+    if (this.isOpen) this.render();
   }
 
   public updateProgress(data: PracticeProgressData, summary: StreakSummary): void {
@@ -119,6 +132,7 @@ export class ProfileModal {
     const profile = snap?.profile ?? null;
     const scores = snap ? [...snap.scores.values()].sort((a, b) => b.bestScore - a.bestScore) : [];
     const standaloneUrl = getStandaloneBrowserUrl();
+    const warmupCardHtml = renderWarmupMasteryCard(this.warmupMastery);
     const progressHtml = renderProfileProgressSection(this.progress, this.streakSummary);
     const analyticsHtml = renderProfileAnalyticsSection(this.analytics);
 
@@ -160,6 +174,7 @@ export class ProfileModal {
         </div>
         <div class="profile-body">
           ${this.renderQuickToolsBar()}
+          ${warmupCardHtml}
           ${authStrip}
           ${progressHtml}
           ${analyticsHtml}
@@ -199,6 +214,13 @@ export class ProfileModal {
     this.overlay.querySelector('[data-act="signin"]')?.addEventListener('click', () => void this.onSignIn());
     this.overlay.querySelector('[data-act="signout"]')?.addEventListener('click', () => void this.onSignOut());
     this.overlay.querySelector('[data-act="sync-cal"]')?.addEventListener('click', () => void this.onSyncCalibration());
+    const nextBtn = this.overlay.querySelector<HTMLElement>('[data-act="recommended-next"]');
+    nextBtn?.addEventListener('click', () => {
+      const kind = nextBtn.dataset.nextKind || 'warmup';
+      const songId = nextBtn.dataset.nextSong || undefined;
+      this.close();
+      this.onNextStepAction?.(kind, songId);
+    });
     this.overlay.querySelectorAll<HTMLElement>('[data-goal]').forEach((btn) => {
       btn.addEventListener('click', () => this.onSetDailyGoal?.(Number(btn.dataset.goal)));
     });
