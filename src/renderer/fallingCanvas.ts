@@ -67,7 +67,7 @@ export class FallingPianoCanvas {
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.keyHeight = Math.max(92, Math.min(154, Math.round(this.height * 0.36)));
+    this.keyHeight = Math.max(62, Math.min(98, Math.round(this.height * 0.22)));
     this.hitLineY = this.height - this.keyHeight;
   }
 
@@ -194,16 +194,24 @@ export class FallingPianoCanvas {
       ctx.stroke();
 
       const cx = bx + bw * 0.5;
-      if (drawH >= 22 && bw >= 12) {
+      if (drawH >= 20 && bw >= 12) {
+        const shortName = midiToShortName(item.note.midi);
+        const letter = shortName.charAt(0);
+        const accidental = shortName.length > 1 ? '♯' : '';
+        const letterSize = Math.min(18, Math.max(11, Math.floor(bw * 0.64)));
+        const cy = clippedBottom - Math.min(14, drawH * 0.5);
+
         ctx.fillStyle = style.text;
-        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `900 ${Math.min(15, Math.max(10, Math.floor(bw * 0.56)))}px system-ui, sans-serif`;
-        ctx.fillText(String(item.note.finger), cx, clippedBottom - 11);
-        if (drawH >= 40 && bw >= 16) {
-          ctx.globalAlpha = 0.88;
-          ctx.font = `700 ${Math.min(11, Math.max(9, Math.floor(bw * 0.4)))}px system-ui, sans-serif`;
-          ctx.fillText(midiToShortName(item.note.midi), cx, clippedBottom - 26);
+        ctx.font = `900 ${letterSize}px system-ui, sans-serif`;
+        if (accidental) {
+          ctx.textAlign = 'center';
+          ctx.fillText(letter, cx - Math.max(2.5, letterSize * 0.16), cy);
+          ctx.font = `800 ${Math.max(8, Math.round(letterSize * 0.58))}px system-ui, sans-serif`;
+          ctx.fillText(accidental, cx + Math.max(4, letterSize * 0.34), cy - letterSize * 0.24);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.fillText(letter, cx, cy);
         }
       }
       ctx.restore();
@@ -262,7 +270,7 @@ export class FallingPianoCanvas {
     const y = ((clientY - rect.top) / rect.height) * this.height;
     if (y < this.hitLineY) return null;
 
-    const blackH = this.keyHeight * 0.62;
+    const blackH = this.keyHeight * 0.65;
     if (y <= this.hitLineY + blackH) {
       for (const k of this.keys) {
         if (k.isBlack && x >= k.x && x <= k.x + k.width) return k.midi;
@@ -274,13 +282,28 @@ export class FallingPianoCanvas {
     return null;
   }
 
+  private hasOtherPointerOnMidi(midi: number, ignorePointerId: number): boolean {
+    for (const [pid, m] of this.pointerToMidi.entries()) {
+      if (pid !== ignorePointerId && m === midi) return true;
+    }
+    return false;
+  }
+
   private bindPointerEvents(): void {
+    this.canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+
     this.canvas.addEventListener('pointerdown', (e) => {
       const midi = this.hitTestMidi(e.clientX, e.clientY);
       if (midi === null) return;
-      this.canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic events
+      }
+      const alreadyHeld = this.hasOtherPointerOnMidi(midi, e.pointerId);
       this.pointerToMidi.set(e.pointerId, midi);
-      this.onKeyPress(midi);
+      if (!alreadyHeld) this.onKeyPress(midi);
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
@@ -288,12 +311,12 @@ export class FallingPianoCanvas {
       const prev = this.pointerToMidi.get(e.pointerId)!;
       const next = this.hitTestMidi(e.clientX, e.clientY);
       if (next !== prev) {
-        this.onKeyRelease(prev);
+        this.pointerToMidi.delete(e.pointerId);
+        if (!this.hasOtherPointerOnMidi(prev, e.pointerId)) this.onKeyRelease(prev);
         if (next !== null) {
+          const alreadyHeld = this.hasOtherPointerOnMidi(next, e.pointerId);
           this.pointerToMidi.set(e.pointerId, next);
-          this.onKeyPress(next);
-        } else {
-          this.pointerToMidi.delete(e.pointerId);
+          if (!alreadyHeld) this.onKeyPress(next);
         }
       }
     });
@@ -302,7 +325,7 @@ export class FallingPianoCanvas {
       const prev = this.pointerToMidi.get(e.pointerId);
       if (prev !== undefined) {
         this.pointerToMidi.delete(e.pointerId);
-        this.onKeyRelease(prev);
+        if (!this.hasOtherPointerOnMidi(prev, e.pointerId)) this.onKeyRelease(prev);
       }
     };
     this.canvas.addEventListener('pointerup', endHandler);

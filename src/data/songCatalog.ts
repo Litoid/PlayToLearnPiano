@@ -5,11 +5,13 @@ import { CLASSICAL_SONGS } from './classicalSongs';
 import { FOLK_AND_DRILLS } from './folkAndDrills';
 import { FOLK_CLASSICS } from './folkClassics';
 import { TECHNIQUE_DRILLS } from './techniqueDrills';
+import { VIDEO_GAME_SONGS } from './videoGameSongs';
 import type { SongCategory, SongTrack } from '../types/piano';
 
-// ===== BUILT-IN PUBLIC-DOMAIN CATALOG (30+ PIECES) =====
+// ===== BUILT-IN PUBLIC-DOMAIN CATALOG (44 PIECES) =====
 export const PUBLIC_DOMAIN_SONGS: SongTrack[] = [
   ...FOLK_AND_DRILLS.slice(0, 1), // Twinkle first for instant beginner accessibility
+  ...VIDEO_GAME_SONGS,
   ...CLASSICAL_SONGS,
   ...CLASSICAL_MASTERPIECES,
   ...CLASSICAL_ETUDES,

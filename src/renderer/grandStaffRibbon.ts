@@ -121,7 +121,7 @@ export class GrandStaffRibbon {
       const isCurrent = item.status === 'waiting' || (item.status === 'upcoming' && Math.abs(t - frame.playhead) <= 0.16);
 
       if (isCurrent) {
-        expectedLabels.push(`${midiToNoteName(item.note.midi)}·${item.note.hand}${item.note.finger}`);
+        expectedLabels.push(midiToNoteName(item.note.midi));
       }
       this.drawLedgerLines(ctx, x, pos.stepFromBottomLine, bottomY, stepPx);
       this.drawNoteHead(ctx, x, y, item, pos.isSharp, style.fill, style.border, style.text, isCurrent, frame.nowMs);
@@ -286,12 +286,13 @@ export class GrandStaffRibbon {
     ctx.lineWidth = isCurrent ? 1.8 : 1.1;
     ctx.stroke();
 
-    // Finger number 1-5 inside notehead
+    // Note letter (C-B) inside notehead (sharp symbol is already drawn to the left)
+    const noteLetter = midiToNoteName(item.note.midi).charAt(0);
     ctx.fillStyle = item.status === 'missed' ? '#0b0e17' : textColor;
     ctx.font = '900 9px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(item.note.finger), x, y + 0.5);
+    ctx.fillText(noteLetter, x, y + 0.5);
     ctx.restore();
   }
 

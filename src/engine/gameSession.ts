@@ -40,6 +40,7 @@ export class PianoGameSession {
   private hesitationSamples: number[] = [];
   private wrongKeyFlashUntil = new Map<number, number>();
   private waitingMatchedIds = new Set<string>();
+  private consumedHeldMidis = new Set<number>();
 
   constructor(notes: SongNote[], mode: PlayMode = 'wait', speed = 1.0) {
     this.mode = mode;
@@ -78,6 +79,7 @@ export class PianoGameSession {
     this.hesitationSamples = [];
     this.wrongKeyFlashUntil.clear();
     this.waitingMatchedIds.clear();
+    this.consumedHeldMidis.clear();
     for (const s of this.noteStates) {
       s.status = 'upcoming';
       s.matchedAt = undefined;
@@ -92,6 +94,7 @@ export class PianoGameSession {
     this.isFrozenWaiting = false;
     this.waitStartMs = null;
     this.waitingMatchedIds.clear();
+    this.consumedHeldMidis.clear();
     for (const s of this.noteStates) {
       s.status = s.note.startTime < clamped - 0.08 ? 'hit' : 'upcoming';
     }
@@ -103,6 +106,7 @@ export class PianoGameSession {
     this.isFrozenWaiting = false;
     this.waitStartMs = null;
     this.waitingMatchedIds.clear();
+    this.consumedHeldMidis.clear();
     for (const s of this.noteStates) {
       if (s.note.startTime < startTime - 0.04) {
         s.status = 'hit';
@@ -174,6 +178,11 @@ export class PianoGameSession {
         Math.abs(s.note.startTime - clusterTime) <= CLUSTER_WINDOW
     );
 
+    // Release any consumed-held MIDI once the player lifts that key
+    for (const m of [...this.consumedHeldMidis]) {
+      if (!activeMidis.has(m)) this.consumedHeldMidis.delete(m);
+    }
+
     const nextPlayhead = this.playhead + dtSec * this.speed;
     if (nextPlayhead < clusterTime) {
       this.playhead = nextPlayhead;
@@ -190,14 +199,21 @@ export class PianoGameSession {
     const clusterMidiSet = new Set(cluster.map((c) => c.note.midi));
     for (const item of cluster) {
       item.status = 'waiting';
-      if (activeMidis.has(item.note.midi) || newlyTriggered.includes(item.note.midi)) {
+      const isFreshStrike = newlyTriggered.includes(item.note.midi);
+      const isUnconsumedHold = activeMidis.has(item.note.midi) && !this.consumedHeldMidis.has(item.note.midi);
+      if (isFreshStrike || isUnconsumedHold) {
         this.waitingMatchedIds.add(item.note.id);
       }
     }
 
     // Flag any newly played key that does NOT belong to the expected chord/note
+    // (ignore acoustic upper harmonic overtones +12/+19/+24 of an expected note)
     for (const trig of newlyTriggered) {
       if (!clusterMidiSet.has(trig)) {
+        const isExpectedOvertone = [...clusterMidiSet].some(
+          (m) => trig - m === 12 || trig - m === 19 || trig - m === 24
+        );
+        if (isExpectedOvertone) continue;
         wrongMidis.push(trig);
         this.wrongKeyFlashUntil.set(trig, nowMs + 480);
         this.stats.wrongKeys += 1;
@@ -219,6 +235,7 @@ export class PianoGameSession {
         item.matchedAt = this.playhead;
         item.judgment = judgment;
         matchedNotes.push(item.note);
+        this.consumedHeldMidis.add(item.note.midi);
         this.stats.hits += 1;
         this.stats.streak += 1;
         this.stats.maxStreak = Math.max(this.stats.maxStreak, this.stats.streak);

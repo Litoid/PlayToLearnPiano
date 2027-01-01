@@ -1,16 +1,38 @@
-// made by alienGraphs | Interactive upright piano mic calibration and live pitch tester modal
+// made by alienGraphs | Guitar-tuner style 8-key Octave-4 piano calibration & live volume gate threshold modal
 import { ICONS, renderMascotSvg } from '../assets/mascot';
-import { midiToNoteName } from '../engine/musicTheory';
 import type { MicLiveTelemetry } from '../audio/micDetector';
+import { evaluateTargetKeyTuning } from '../audio/pitchMath';
+import { midiToNoteName } from '../engine/musicTheory';
 import type { CalibrationState } from '../types/piano';
+
+// ===== OCTAVE-4 TUNER KEYS =====
+const OCTAVE4_KEYS = [
+  { midi: 60, label: 'C4' },
+  { midi: 62, label: 'D4' },
+  { midi: 64, label: 'E4' },
+  { midi: 65, label: 'F4' },
+  { midi: 67, label: 'G4' },
+  { midi: 69, label: 'A4' },
+  { midi: 71, label: 'B4' },
+  { midi: 72, label: 'C5' },
+] as const;
+
+const METER_MAX_RMS = 0.16;
 
 // ===== CALIBRATION MODAL =====
 export class CalibrationModal {
   private overlay: HTMLElement;
   private isOpen = false;
+  private selectedMidi = 60;
+  private gateRms = 0.032;
+  private pendingSamples: number[] = [];
+  private calibratedKeys = new Map<number, number>();
+
   private onStartCal: () => void;
   private onResetCal: () => void;
   private onSensitivity: (val: number) => void;
+  private onVolumeThreshold: ((rmsGate: number) => void) | null = null;
+  private onApplyTuning: ((cents: number) => void) | null = null;
   private onClose: () => void;
 
   constructor(
@@ -36,34 +58,69 @@ export class CalibrationModal {
     this.mount();
   }
 
+  public bindTunerHandlers(handlers: {
+    onVolumeThreshold: (rmsGate: number) => void;
+    onApplyTuning: (cents: number) => void;
+  }): void {
+    this.onVolumeThreshold = handlers.onVolumeThreshold;
+    this.onApplyTuning = handlers.onApplyTuning;
+  }
+
   private mount(): void {
+    const keyBtns = OCTAVE4_KEYS.map(
+      (k) => `
+        <button class="tuner-key elastic ${k.midi === this.selectedMidi ? 'active' : ''}" data-tuner-midi="${k.midi}">
+          <span class="tuner-key-lbl">${k.label}</span>
+          <span class="tuner-key-badge" data-tuner-badge="${k.midi}">—</span>
+        </button>`
+    ).join('');
+
     this.overlay.innerHTML = `
-      <div class="modal-card cal-modal">
+      <div class="modal-card cal-modal tuner-modal">
         <div class="modal-header">
-          <div class="brand-inline">${renderMascotSvg('listening', 30)}<h2>Acoustic Piano Calibration</h2></div>
+          <div class="brand-inline">
+            ${renderMascotSvg('listening', 24, false)}
+            <h2>Piano Tuner &amp; Mic Gate</h2>
+            <span class="tuner-header-pill" id="calStatusText">0/8 • 0¢</span>
+          </div>
           <button class="icon-btn elastic" data-act="close" aria-label="Close">${ICONS.close}</button>
         </div>
-        <div class="cal-body">
-          <div class="cal-status" id="calStatusText">Tap <strong>Start Calibration</strong>, stay quiet 1s, then strike <strong>Middle C (C4)</strong> on your piano.</div>
-          <div class="banner-bar"><div class="banner-bar-fill" id="calProgFill"></div></div>
+        <div class="cal-body tuner-compact-body">
+          <div class="tuner-meter-card">
+            <div class="tuner-meter-head">
+              <span>Mic Volume Gate (<b id="calGateVal">32</b>)</span>
+              <span class="gate-state-pill" id="calGateState">Quiet (Ignored)</span>
+            </div>
+            <div class="meter-track gate-track">
+              <div class="meter-fill" id="calRmsFill"></div>
+              <div class="meter-gate-line" id="calGateLine" style="left:20%"></div>
+            </div>
+            <input type="range" id="calGateSlider" min="8" max="150" step="2" value="32" />
+          </div>
 
-          <div class="cal-live-box">
+          <div class="cal-live-box tuner-gauge-box">
             <div class="cal-heard-note" id="calHeardNote">--</div>
             <div class="cal-heard-sub">
-              <div id="calHeardFreq">Play any key to test live detection</div>
-              <div class="meter-track"><div class="meter-fill" id="calRmsFill"></div></div>
+              <div id="calHeardFreq">Target: <strong>C4</strong> — strike C4 on your piano</div>
+              <div class="tuner-gauge">
+                <span>−50¢</span>
+                <div class="tuner-rail">
+                  <div class="tuner-center-zone"></div>
+                  <div class="tuner-needle" id="calTunerNeedle" style="left:50%"></div>
+                </div>
+                <span>+50¢</span>
+              </div>
             </div>
           </div>
 
-          <label class="cal-sens-row">
-            <span>Mic Sensitivity (<b id="calSensVal">100%</b>)</span>
-            <input type="range" id="calSensSlider" min="50" max="200" step="10" value="100" />
-          </label>
+          <div class="tuner-piano-row" role="group" aria-label="Octave 4 Calibration Piano">
+            ${keyBtns}
+          </div>
 
           <div class="cal-actions">
-            <button class="pill-btn primary elastic" data-act="start">${ICONS.tune}<span>Start Calibration</span></button>
-            <button class="pill-btn elastic" data-act="reset">Reset 440Hz</button>
-            <button class="pill-btn accent elastic" data-act="done">${ICONS.check}<span>Done</span></button>
+            <button class="pill-btn sm accent elastic" data-act="start">${ICONS.tune}<span>Auto-Set Quiet Gate</span></button>
+            <button class="pill-btn sm elastic" data-act="reset">Reset</button>
+            <button class="pill-btn sm primary elastic" data-act="done">${ICONS.check}<span>Done</span></button>
           </div>
         </div>
       </div>
@@ -72,21 +129,62 @@ export class CalibrationModal {
     this.overlay.querySelector('[data-act="close"]')?.addEventListener('click', () => this.close());
     this.overlay.querySelector('[data-act="done"]')?.addEventListener('click', () => this.close());
     this.overlay.querySelector('[data-act="start"]')?.addEventListener('click', () => this.onStartCal());
-    this.overlay.querySelector('[data-act="reset"]')?.addEventListener('click', () => this.onResetCal());
+    this.overlay.querySelector('[data-act="reset"]')?.addEventListener('click', () => {
+      this.calibratedKeys.clear();
+      this.pendingSamples = [];
+      this.setGateSlider(0.032);
+      this.refreshKeyButtons();
+      this.onResetCal();
+    });
 
-    const slider = this.overlay.querySelector('#calSensSlider') as HTMLInputElement | null;
-    const sensVal = this.overlay.querySelector('#calSensVal');
-    slider?.addEventListener('input', () => {
-      const pct = Number(slider.value);
-      if (sensVal) sensVal.textContent = `${pct}%`;
-      this.onSensitivity(pct / 100);
+    const gateSlider = this.overlay.querySelector('#calGateSlider') as HTMLInputElement | null;
+    gateSlider?.addEventListener('input', () => {
+      const rms = Number(gateSlider.value) / 1000;
+      this.setGateSlider(rms);
+      this.onVolumeThreshold?.(rms);
+    });
+
+    this.overlay.querySelectorAll<HTMLElement>('[data-tuner-midi]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedMidi = Number(btn.dataset.tunerMidi);
+        this.pendingSamples = [];
+        this.refreshKeyButtons();
+        const freqEl = this.overlay.querySelector('#calHeardFreq');
+        if (freqEl) freqEl.innerHTML = `Target: <strong>${midiToNoteName(this.selectedMidi)}</strong> — play it on your piano`;
+      });
     });
   }
 
-  public open(autoStart = false): void {
+  private setGateSlider(rms: number): void {
+    this.gateRms = Math.max(0.008, Math.min(0.15, rms));
+    const val = Math.round(this.gateRms * 1000);
+    const slider = this.overlay.querySelector('#calGateSlider') as HTMLInputElement | null;
+    const lbl = this.overlay.querySelector('#calGateVal');
+    const line = this.overlay.querySelector('#calGateLine') as HTMLElement | null;
+    if (slider) slider.value = String(val);
+    if (lbl) lbl.textContent = String(val);
+    if (line) line.style.left = `${Math.min(100, Math.round((this.gateRms / METER_MAX_RMS) * 100))}%`;
+  }
+
+  private refreshKeyButtons(): void {
+    this.overlay.querySelectorAll<HTMLElement>('[data-tuner-midi]').forEach((btn) => {
+      const midi = Number(btn.dataset.tunerMidi);
+      const locked = this.calibratedKeys.has(midi);
+      btn.classList.toggle('active', midi === this.selectedMidi);
+      btn.classList.toggle('tuned', locked);
+      const badge = btn.querySelector(`[data-tuner-badge="${midi}"]`);
+      if (badge) {
+        const c = this.calibratedKeys.get(midi);
+        badge.textContent = locked && c !== undefined ? `${c >= 0 ? '+' : ''}${Math.round(c)}¢` : '—';
+      }
+    });
+  }
+
+  public open(_autoStart = false): void {
     this.isOpen = true;
+    this.pendingSamples = [];
     this.overlay.classList.remove('hidden');
-    if (autoStart) this.onStartCal();
+    this.refreshKeyButtons();
   }
 
   public close(): void {
@@ -96,18 +194,15 @@ export class CalibrationModal {
   }
 
   public setSensitivityValue(val: number): void {
-    const pct = Math.max(50, Math.min(200, Math.round(val * 100)));
-    const slider = this.overlay.querySelector('#calSensSlider') as HTMLInputElement | null;
-    const sensVal = this.overlay.querySelector('#calSensVal');
-    if (slider) slider.value = String(pct);
-    if (sensVal) sensVal.textContent = `${pct}%`;
+    this.onSensitivity(val);
   }
 
   public updateCalibration(state: CalibrationState): void {
     const status = this.overlay.querySelector('#calStatusText');
-    const fill = this.overlay.querySelector('#calProgFill') as HTMLElement | null;
     if (status) status.textContent = state.message;
-    if (fill) fill.style.width = `${Math.round(state.progress * 100)}%`;
+    if (state.noiseFloorRms >= 0.008) {
+      this.setGateSlider(state.noiseFloorRms);
+    }
   }
 
   public updateTelemetry(t: MicLiveTelemetry): void {
@@ -115,19 +210,61 @@ export class CalibrationModal {
     const noteEl = this.overlay.querySelector('#calHeardNote');
     const freqEl = this.overlay.querySelector('#calHeardFreq');
     const rmsFill = this.overlay.querySelector('#calRmsFill') as HTMLElement | null;
+    const gateState = this.overlay.querySelector('#calGateState');
+    const needle = this.overlay.querySelector('#calTunerNeedle') as HTMLElement | null;
 
-    const meterPct = Math.min(100, Math.round(t.rms * 700));
-    if (rmsFill) rmsFill.style.width = `${meterPct}%`;
+    const meterPct = Math.min(100, Math.round((t.rms / METER_MAX_RMS) * 100));
+    const aboveGate = t.rms >= t.noiseFloorRms;
+    if (rmsFill) {
+      rmsFill.style.width = `${meterPct}%`;
+      rmsFill.classList.toggle('above-gate', aboveGate);
+    }
+    if (gateState) {
+      gateState.textContent = aboveGate ? 'Piano Heard!' : 'Quiet (Ignored)';
+      gateState.classList.toggle('live', aboveGate);
+    }
 
-    if (t.heardPitch) {
-      if (noteEl) noteEl.textContent = midiToNoteName(t.heardPitch.midi);
-      if (freqEl) {
-        const cents = Math.round(t.heardPitch.centsError);
-        freqEl.textContent = `${t.heardPitch.freq.toFixed(1)} Hz (${cents >= 0 ? '+' : ''}${cents} cents)`;
-      }
-    } else {
+    if (!t.heardPitch || !aboveGate) {
       if (noteEl) noteEl.textContent = '--';
-      if (freqEl) freqEl.textContent = `Listening... (room floor ${(t.noiseFloorRms * 1000).toFixed(0)})`;
+      if (needle) needle.style.left = '50%';
+      return;
+    }
+
+    if (noteEl) noteEl.textContent = midiToNoteName(t.heardPitch.midi);
+    const check = evaluateTargetKeyTuning(t.heardPitch.freq, this.selectedMidi);
+    const centsForNeedle = check && check.matched ? check.centsOffset : t.heardPitch.centsError;
+    const clampedCents = Math.max(-50, Math.min(50, centsForNeedle));
+    if (needle) {
+      needle.style.left = `${50 + clampedCents}%`;
+      needle.classList.toggle('in-tune', Math.abs(clampedCents) <= 12);
+    }
+
+    if (check && check.matched) {
+      this.pendingSamples.push(check.centsOffset);
+      if (freqEl) {
+        freqEl.textContent = `Tuning ${midiToNoteName(this.selectedMidi)}: ${check.centsOffset >= 0 ? '+' : ''}${Math.round(check.centsOffset)}¢ (${this.pendingSamples.length}/3)`;
+      }
+      if (this.pendingSamples.length >= 3) {
+        const sorted = [...this.pendingSamples].sort((a, b) => a - b);
+        const keyMedian = sorted[Math.floor(sorted.length / 2)];
+        this.calibratedKeys.set(this.selectedMidi, keyMedian);
+        this.pendingSamples = [];
+
+        const allVals = [...this.calibratedKeys.values()].sort((a, b) => a - b);
+        const globalOffset = allVals[Math.floor(allVals.length / 2)];
+        this.onApplyTuning?.(globalOffset);
+
+        const nextKey = OCTAVE4_KEYS.find((k) => !this.calibratedKeys.has(k.midi));
+        if (nextKey) this.selectedMidi = nextKey.midi;
+        this.refreshKeyButtons();
+
+        const status = this.overlay.querySelector('#calStatusText');
+        if (status) {
+          status.textContent = `${this.calibratedKeys.size}/8 • ${globalOffset >= 0 ? '+' : ''}${Math.round(globalOffset)}¢`;
+        }
+      }
+    } else if (freqEl) {
+      freqEl.textContent = `Heard ${midiToNoteName(t.heardPitch.midi)} (${Math.round(t.heardPitch.freq)} Hz) — play ${midiToNoteName(this.selectedMidi)}`;
     }
   }
 }

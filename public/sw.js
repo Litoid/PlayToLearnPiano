@@ -1,7 +1,7 @@
 // made by alienGraphs | Offline-first PWA Service Worker caching Pianator shell and 37+ song bundle
 
 // ===== CACHE CONFIG =====
-const CACHE_NAME = 'pianator-offline-v6';
+const CACHE_NAME = 'pianator-offline-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -42,23 +42,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first with instant offline cache fallback
-  if (req.mode === 'navigate') {
+  // Navigation and app bundles: network-first with instant offline cache fallback
+  if (req.mode === 'navigate' || url.pathname.startsWith('/assets/')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put('/index.html', copy));
+            const cacheKey = req.mode === 'navigate' ? '/index.html' : req;
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy));
           }
           return res;
         })
-        .catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/')))
+        .catch(() =>
+          caches.match(req.mode === 'navigate' ? '/index.html' : req).then((cached) => cached || caches.match('/'))
+        )
     );
     return;
   }
 
-  // Static app shell & 37+ song bundle: cache-first with background refresh
+  // Static icons & manifest: cache-first with background refresh
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)

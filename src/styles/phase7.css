@@ -1,0 +1,328 @@
+/* made by alienGraphs | Phase 7 header/timeline redesign, stage title fade, chord HUD ribbon, warmup panel, and library mastery badges */
+
+/* ===== TOP HUD 100% BALANCED FULL-WIDTH CONTROLS ===== */
+.hud-shell {
+  padding: 5px 8px 4px;
+}
+.hud-row {
+  gap: 6px;
+  width: 100%;
+  justify-content: space-between;
+}
+.hud-sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(148, 163, 184, 0.26);
+  flex-shrink: 0;
+}
+.hud-sep.sm {
+  height: 16px;
+}
+.hud-row .icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.hud-row .icon-btn.wide {
+  width: 44px;
+}
+.hud-row .icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.hud-row .seg-btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.hud-row .speed-pill {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hud-row .speed-pill input[type='range'] {
+  width: 58px;
+}
+.icon-btn.library-btn {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.pill-btn.warmup-btn {
+  height: 34px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 11px;
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.1);
+}
+.pill-btn.warmup-btn.warmup-on {
+  background: rgba(251, 191, 36, 0.28);
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+}
+
+/* ===== FULL-WIDTH ROW 2: BIGGER PADDED TIMELINE + HANDS + DIFFICULTY + STATS ===== */
+.timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  width: 100%;
+}
+.timeline-inner {
+  flex: 1 1 52%;
+  min-width: 140px;
+  padding-left: 10px;
+}
+.timeline-track {
+  height: 22px;
+  border-radius: 11px;
+}
+.timeline-fill {
+  border-radius: 11px;
+}
+.timeline-handle {
+  width: 16px;
+  height: 16px;
+}
+.timeline-right-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.timeline-right-controls .diff-control,
+.timeline-right-controls .hand-control {
+  padding: 2px;
+  flex-shrink: 0;
+}
+.timeline-right-controls .diff-control .seg-btn,
+.timeline-right-controls .hand-control .seg-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+/* ===== STAGE TOP-LEFT SONG TITLE OVERLAY ===== */
+.stage-song-title {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: #ffffff;
+  opacity: 0.96;
+  text-shadow: 0 2px 12px rgba(56, 189, 248, 0.42), 0 1px 4px rgba(0, 0, 0, 0.85);
+  transition: opacity 0.45s ease, filter 0.45s ease;
+}
+.stage-song-title.is-playing {
+  opacity: 0.28;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.stage-song-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.stage-song-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.82);
+}
+
+/* ===== TIMELINE SECTION MARKER VERTICAL CENTER ===== */
+.timeline-marker {
+  display: flex;
+  align-items: center;
+}
+.timeline-marker i {
+  line-height: 1;
+  font-size: 10px;
+}
+
+/* ===== LIVE CHORD-NAME & SCALE-DEGREE HUD RIBBON (TOP-RIGHT) ===== */
+.chord-hud-ribbon {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: 8;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 16, 30, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+.chord-hud-ribbon.fading {
+  opacity: 0.35;
+}
+.chord-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.chord-notes {
+  font-size: 10px;
+  font-weight: 700;
+  color: #93c5fd;
+  font-variant-numeric: tabular-nums;
+}
+.chord-degree-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #041322;
+  background: linear-gradient(135deg, #38bdf8, #34d399);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* ===== GUIDED 3-MINUTE DAILY WARMUP PANEL ===== */
+.warmup-panel {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  width: min(560px, calc(100% - 24px));
+  background: rgba(13, 19, 36, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+}
+.warmup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.warmup-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.warmup-title-wrap strong {
+  font-size: 13px;
+  color: #fde68a;
+}
+.warmup-pills {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.warmup-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #182238;
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.warmup-pill.active {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef08a;
+  border-color: #fbbf24;
+}
+.warmup-pill.done {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+  border-color: #34d399;
+}
+.warmup-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.warmup-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.warmup-instruction {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.warmup-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.warmup-target {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #182238;
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.warmup-target.current {
+  background: rgba(56, 189, 248, 0.26);
+  color: #ffffff;
+  border-color: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}
+.warmup-target.hit {
+  background: rgba(52, 211, 153, 0.24);
+  color: #6ee7b7;
+  border-color: #34d399;
+}
+.warmup-feedback {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.warmup-feedback.good {
+  color: #34d399;
+}
+.warmup-feedback.bad {
+  color: #fbbf24;
+}
+.warmup-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.warmup-reward-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+@media (max-width: 740px) {
+  .timeline-inner {
+    flex: 0 1 38%;
+    min-width: 105px;
+  }
+  .timeline-right-controls .speed-pill input[type='range'] {
+    width: 44px;
+  }
+  .stage-song-name {
+    font-size: 13px;
+  }
+}

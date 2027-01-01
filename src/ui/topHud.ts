@@ -35,6 +35,7 @@ export interface HudCallbacks {
   onToggleEarTrainer: () => void;
   onToggleMetronome: () => void;
   onToggleSustain: () => void;
+  onOpenWarmup?: () => void;
 }
 
 // ===== TOP HUD CONTROLLER =====
@@ -52,35 +53,26 @@ export class TopHud {
     this.root.innerHTML = `
       <div class="hud-row">
         <div class="hud-group brand-group">
-          <div class="mascot-slot" id="mascotSlot">${renderMascotSvg('idle', 28)}</div>
-          <button class="song-chip elastic" id="btnLibrary" title="Choose Song">
-            <span class="btn-ic">${ICONS.library}</span>
-            <span class="song-chip-text" id="songTitleLabel">Loading...</span>
+          <div class="mascot-slot" id="mascotSlot" aria-hidden="true">${renderMascotSvg('idle', 30, false)}</div>
+          <button class="icon-btn library-btn wide elastic" id="btnLibrary" title="Score Library" aria-label="Score Library">
+            ${ICONS.library}
+          </button>
+          <button class="pill-btn warmup-btn elastic" id="btnWarmup" title="3-Minute Daily Warmup" aria-label="Daily Warmup">
+            ${ICONS.flame}<span class="warmup-btn-lbl">Warmup</span>
           </button>
         </div>
 
+        <span class="hud-sep" aria-hidden="true"></span>
+
         <div class="hud-group transport-group">
-          <button class="icon-btn primary elastic" id="btnPlayPause" title="Play / Pause">${ICONS.play}</button>
+          <button class="icon-btn primary wide elastic" id="btnPlayPause" title="Play / Pause">${ICONS.play}</button>
           <button class="icon-btn elastic" id="btnRestart" title="Restart">${ICONS.restart}</button>
           <div class="seg-control" id="modeControl" role="group" aria-label="Game Mode">
             <button class="seg-btn active elastic" data-mode="wait">Wait</button>
             <button class="seg-btn elastic" data-mode="flow">Flow</button>
             <button class="seg-btn elastic" data-mode="free">Free</button>
           </div>
-        </div>
-
-        <div class="hud-group practice-group" id="practiceControls">
-          <div class="seg-control compact" id="diffControl" title="Difficulty">
-            <button class="seg-btn elastic" data-diff="easy">E</button>
-            <button class="seg-btn active elastic" data-diff="medium">M</button>
-            <button class="seg-btn elastic" data-diff="hard">H</button>
-          </div>
-          <div class="seg-control compact" id="handControl" title="Hands">
-            <button class="seg-btn hand-l elastic" data-hand="L">L</button>
-            <button class="seg-btn active elastic" data-hand="both">L+R</button>
-            <button class="seg-btn hand-r elastic" data-hand="R">R</button>
-          </div>
-          <label class="speed-pill" title="Playback Speed">
+          <label class="speed-pill" id="speedControlWrap" title="Playback Speed">
             <span id="speedLabel">100%</span>
             <input type="range" id="speedSlider" min="25" max="125" step="5" value="100" />
           </label>
@@ -92,36 +84,47 @@ export class TopHud {
           <button class="icon-btn sm elastic" id="btnClearRec" title="Clear Draft">${ICONS.trash}</button>
         </div>
 
+        <span class="hud-sep" aria-hidden="true"></span>
+
         <div class="hud-group io-group">
-          <div class="seg-control compact" title="Keyboard Zoom (Auto / Full 88 Keys)">
+          <div class="seg-control compact zoom-control" title="Keyboard Zoom (Auto / Full 88 Keys)">
             <button class="seg-btn elastic" id="btnZoomOut" aria-label="Zoom Out">−</button>
             <button class="seg-btn active elastic" id="btnZoomMode">Auto</button>
             <button class="seg-btn elastic" id="btnZoomIn" aria-label="Zoom In">+</button>
           </div>
-          <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff Sight-Reading View">${ICONS.staff}</button>
-          <button class="icon-btn elastic" id="btnEarTrainer" title="Ear-Trainer, Sight-Reading Quiz &amp; Chord Drills">${ICONS.ear}</button>
-          <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome, 4-Beat Count-In &amp; Piano Voice">${ICONS.metronome}<span class="metro-dot"></span></button>
-          <button class="icon-btn sustain-btn elastic" id="btnSustain" title="Sustain Pedal (Tap or Hold Shift / MIDI CC64)" aria-pressed="false">${ICONS.pedal}<span class="sustain-led"></span></button>
-          <button class="midi-chip elastic" id="btnMidi" title="USB / Bluetooth MIDI Piano Input">
-            ${ICONS.midi}<span id="midiChipLabel">MIDI</span><span class="sustain-dot" title="Sustain Pedal Active"></span>
-          </button>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <button class="icon-btn elastic" id="btnStaffToggle" title="Toggle Grand Staff">${ICONS.staff}</button>
+          <button class="icon-btn metro-btn elastic" id="btnMetronome" title="Metronome &amp; Piano Tone">${ICONS.metronome}<span class="metro-dot"></span></button>
           <button class="icon-btn elastic" id="btnMic" title="Toggle Phone Mic">${ICONS.micOff}</button>
-          <button class="icon-btn elastic" id="btnCalibrate" title="Calibrate Upright Piano">${ICONS.tune}</button>
           <button class="icon-btn elastic" id="btnMute" title="Toggle Synth Sound">${ICONS.volume}</button>
           <button class="icon-btn elastic" id="btnFullscreen" title="Fullscreen Mode">${ICONS.fullscreen}</button>
-          <button class="icon-btn elastic" id="btnLegend" title="Finger Color Guide">${ICONS.info}</button>
-          <button class="icon-btn elastic" id="btnProfile" title="Profile & Cloud Sync">${ICONS.user}</button>
+          <button class="icon-btn settings-btn elastic" id="btnProfile" title="Settings, Tools &amp; Profile" aria-label="Settings &amp; Profile">${ICONS.settings}</button>
         </div>
       </div>
 
       <div class="timeline-row" id="timelineSlotWrap">
         <div class="timeline-inner" id="timelineSlot"></div>
-        <div class="stats-pill" id="statsPill">
-          <span id="statScore">0</span>
-          <span class="sep">•</span>
-          <span id="statAcc">100%</span>
-          <span class="sep">•</span>
-          <span id="statStreak">🔥0</span>
+        <span class="hud-sep sm" aria-hidden="true"></span>
+        <div class="timeline-right-controls" id="practiceControls">
+          <div class="seg-control compact hand-control" id="handControl" title="Hands">
+            <button class="seg-btn hand-l elastic" data-hand="L">L</button>
+            <button class="seg-btn active elastic" data-hand="both">L+R</button>
+            <button class="seg-btn hand-r elastic" data-hand="R">R</button>
+          </div>
+          <span class="hud-sep sm" aria-hidden="true"></span>
+          <div class="seg-control compact diff-control" id="diffControl" title="Difficulty">
+            <button class="seg-btn elastic" data-diff="easy">Easy</button>
+            <button class="seg-btn active elastic" data-diff="medium">Med</button>
+            <button class="seg-btn elastic" data-diff="hard">Hard</button>
+          </div>
+          <span class="hud-sep sm" aria-hidden="true"></span>
+          <div class="stats-pill" id="statsPill">
+            <span id="statScore">0</span>
+            <span class="sep">•</span>
+            <span id="statAcc">100%</span>
+            <span class="sep">•</span>
+            <span id="statStreak">🔥0</span>
+          </div>
         </div>
       </div>
 
@@ -140,12 +143,16 @@ export class TopHud {
 
   public setMascotMood(mood: MascotMood): void {
     const slot = this.root.querySelector('#mascotSlot');
-    if (slot) slot.innerHTML = renderMascotSvg(mood, 28);
+    if (slot) slot.innerHTML = renderMascotSvg(mood, 30);
   }
 
   public setSongTitle(title: string): void {
-    const el = this.root.querySelector('#songTitleLabel');
-    if (el) el.textContent = title;
+    const btn = this.root.querySelector('#btnLibrary') as HTMLElement | null;
+    if (btn) btn.title = `Score Library — ${title}`;
+  }
+
+  public setWarmupActive(active: boolean): void {
+    this.root.querySelector('#btnWarmup')?.classList.toggle('warmup-on', active);
   }
 
   public setPlaying(playing: boolean): void {
@@ -297,6 +304,7 @@ export class TopHud {
     this.root.querySelector('#btnPlayPause')?.addEventListener('click', () => this.callbacks.onTogglePlay());
     this.root.querySelector('#btnRestart')?.addEventListener('click', () => this.callbacks.onRestart());
     this.root.querySelector('#btnLibrary')?.addEventListener('click', () => this.callbacks.onOpenLibrary());
+    this.root.querySelector('#btnWarmup')?.addEventListener('click', () => this.callbacks.onOpenWarmup?.());
     this.root.querySelector('#btnZoomIn')?.addEventListener('click', () => this.callbacks.onZoomIn());
     this.root.querySelector('#btnZoomOut')?.addEventListener('click', () => this.callbacks.onZoomOut());
     this.root.querySelector('#btnZoomMode')?.addEventListener('click', () => this.callbacks.onToggleZoomMode());

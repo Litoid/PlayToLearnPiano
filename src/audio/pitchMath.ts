@@ -115,7 +115,7 @@ export function detectSpectralFundamental(
   for (let i = minPeakBin; i < magDb.length; i++) {
     if (magDb[i] > peakDb) peakDb = magDb[i];
   }
-  if (peakDb < -62) return null;
+  if (peakDb < -52) return null;
 
   const floorDb = peakDb - 34;
   let bestMidi = -1;
@@ -184,7 +184,7 @@ export function detectPolyphonicMidis(
   for (let i = minPeakBin; i < magDb.length; i++) {
     if (magDb[i] > peakDb) peakDb = magDb[i];
   }
-  if (peakDb < -62) return [];
+  if (peakDb < -52) return [];
 
   const floorDb = peakDb - 34;
   const scores: Array<{ midi: number; score: number }> = [];
@@ -202,7 +202,7 @@ export function detectPolyphonicMidis(
     const n3 = Math.max(0, db3 - floorDb);
 
     let score = n1 * 0.64 + n2 * 0.24 + n3 * 0.12;
-    if (expectedSet.has(midi)) score *= 1.12;
+    if (expectedSet.has(midi)) score *= 1.22;
     scores.push({ midi, score });
   }
 
@@ -210,26 +210,45 @@ export function detectPolyphonicMidis(
   if (scores.length === 0) return [];
 
   const topScore = scores[0].score;
-  const threshold = Math.max(12, topScore * 0.65);
+  const baseThreshold = Math.max(10, topScore * 0.45);
+  const expectedThreshold = Math.max(9, topScore * 0.34);
+  const maxNotes = expectedSet.size > 1 ? Math.min(5, expectedSet.size + 1) : 3;
+  const HARMONIC_DELTAS = new Set([12, 19, 24, 28, 31]);
   const picked: number[] = [];
 
   for (const item of scores) {
-    if (item.score < threshold || picked.length >= 4) break;
-    const isOctaveGhost = picked.some(
-      (p) => (item.midi - p === 12 || item.midi - p === 19) && !expectedSet.has(item.midi) && item.score < topScore * 0.88
+    const req = expectedSet.has(item.midi) ? expectedThreshold : baseThreshold;
+    if (item.score < req || picked.length >= maxNotes) continue;
+    const isHarmonicOvertone = picked.some(
+      (p) => HARMONIC_DELTAS.has(item.midi - p) && !expectedSet.has(item.midi)
     );
-    const isAdjacentLeak = picked.some((p) => Math.abs(item.midi - p) === 1);
-    if (!isOctaveGhost && !isAdjacentLeak) picked.push(item.midi);
+    const isAdjacentLeak = picked.some((p) => Math.abs(item.midi - p) === 1 && !expectedSet.has(item.midi));
+    if (!isHarmonicOvertone && !isAdjacentLeak) picked.push(item.midi);
   }
   return picked.sort((a, b) => a - b);
 }
 
-// ===== CALIBRATION HELPER (C4 OR ANY C OCTAVE) =====
+// ===== CALIBRATION HELPERS (GUITAR-TUNER 8-KEY & C4) =====
 export interface CalibrationPitchCheck {
   midi: number;
   isMiddleC: boolean;
   isAnyC: boolean;
   centsOffset: number;
+}
+
+export function evaluateTargetKeyTuning(
+  detectedFreq: number,
+  targetMidi: number
+): { matched: boolean; detectedMidi: number; centsOffset: number } | null {
+  if (detectedFreq < 60 || detectedFreq > 2200) return null;
+  const midiFloat = freqToMidiFloat(detectedFreq, 0);
+  const detectedMidi = Math.round(midiFloat);
+  const diffCents = Math.round((midiFloat - targetMidi) * 1000) / 10;
+  return {
+    matched: Math.abs(diffCents) <= 55,
+    detectedMidi,
+    centsOffset: diffCents,
+  };
 }
 
 export function evaluateCalibrationPitch(detectedFreq: number): CalibrationPitchCheck | null {

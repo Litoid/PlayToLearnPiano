@@ -152,7 +152,7 @@ export function buildKeyLayout(minMidi: number, maxMidi: number, totalWidth: num
   }
   const whiteCount = Math.max(1, whiteMidis.length);
   const whiteW = totalWidth / whiteCount;
-  const blackW = whiteW * 0.62;
+  const blackW = whiteW * 0.48;
 
   const whiteIndexByMidi = new Map<number, number>();
   whiteMidis.forEach((m, idx) => whiteIndexByMidi.set(m, idx));

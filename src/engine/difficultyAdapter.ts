@@ -67,23 +67,27 @@ export function adaptSongNotes(
   if (difficulty === 'hard') {
     adapted = rawNotes.map((n) => ({ ...n }));
   } else if (difficulty === 'medium') {
-    // Both hands active, single note per hand, never simultaneous chords/octaves across hands
-    let lastHandUsed: Hand = 'L';
+    // Preserve 100% of the right-hand melody so the song always sounds authentic,
+    // paired with a simplified single-note left-hand bass root on chord changes / downbeats.
+    let lastLeftMidi = -1;
+    let lastLeftTime = -99;
     for (const group of groups) {
       const rightNotes = group.filter((n) => n.hand === 'R').sort((a, b) => b.midi - a.midi);
       const leftNotes = group.filter((n) => n.hand === 'L').sort((a, b) => a.midi - b.midi);
 
-      if (rightNotes.length > 0 && leftNotes.length > 0) {
-        // Alternate cleanly so player uses both hands without simultaneous two-hand chords
-        const pick = lastHandUsed === 'L' ? rightNotes[0] : leftNotes[0];
-        adapted.push({ ...pick });
-        lastHandUsed = pick.hand;
-      } else if (rightNotes.length > 0) {
+      if (rightNotes.length > 0) {
         adapted.push({ ...rightNotes[0] });
-        lastHandUsed = 'R';
-      } else if (leftNotes.length > 0) {
-        adapted.push({ ...leftNotes[0] });
-        lastHandUsed = 'L';
+      }
+      if (leftNotes.length > 0) {
+        const bass = leftNotes[0];
+        const isOnlyLeft = rightNotes.length === 0;
+        const isNewChordOrDownbeat =
+          bass.midi !== lastLeftMidi || bass.startTime - lastLeftTime >= 0.48;
+        if (isOnlyLeft || isNewChordOrDownbeat) {
+          adapted.push({ ...bass });
+          lastLeftMidi = bass.midi;
+          lastLeftTime = bass.startTime;
+        }
       }
     }
   } else {

@@ -34,6 +34,7 @@ export class Phase5Coordinator {
 
     this.popover = document.createElement('div');
     this.popover.className = 'metro-popover hidden';
+    this.popover.addEventListener('click', (e) => e.stopPropagation());
     deps.root.appendChild(this.popover);
 
     this.countInOverlay = document.createElement('div');

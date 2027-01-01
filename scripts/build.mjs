@@ -1,5 +1,6 @@
-// made by alienGraphs | Production bundler using Bun for TypeScript and CSS with Firebase ESM externals and PWA cache sync
+// made by alienGraphs | Production bundler using Bun with content-hashed assets and synced PWA cache manifest
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -7,6 +8,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
 const ASSETS = path.join(DIST, 'assets');
+
+function contentHash(filePath) {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex').slice(0, 8);
+}
 
 // ===== BUILD PIPELINE =====
 fs.rmSync(DIST, { recursive: true, force: true });
@@ -32,6 +37,23 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
+// Rename main.js and main.css with content hashes to permanently bust immutable browser/CDN caches
+const rawJs = path.join(ASSETS, 'main.js');
+const rawCss = path.join(ASSETS, 'main.css');
+const jsHash = contentHash(rawJs);
+const jsName = `main.${jsHash}.js`;
+fs.renameSync(rawJs, path.join(ASSETS, jsName));
+
+let cssName = null;
+let cssHash = 'nocss';
+if (fs.existsSync(rawCss)) {
+  cssHash = contentHash(rawCss);
+  cssName = `main.${cssHash}.css`;
+  fs.renameSync(rawCss, path.join(ASSETS, cssName));
+}
+
+const buildId = `${jsHash}-${cssHash}`.slice(0, 12);
+
 // Copy static PWA assets (favicon, manifest, service worker)
 for (const file of ['favicon.svg', 'manifest.webmanifest', 'sw.js']) {
   const src = path.join(ROOT, 'public', file);
@@ -40,13 +62,12 @@ for (const file of ['favicon.svg', 'manifest.webmanifest', 'sw.js']) {
   }
 }
 
-// Generate production dist/index.html referencing bundled JS and CSS
+// Generate production dist/index.html referencing content-hashed JS and CSS
 const srcHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const hasCss = fs.existsSync(path.join(ASSETS, 'main.css'));
-const cssTag = hasCss ? '    <link rel="stylesheet" href="/assets/main.css" />\n  </head>' : '  </head>';
+const cssTag = cssName ? `    <link rel="stylesheet" href="/assets/${cssName}" />\n  </head>` : '  </head>';
 const prodHtml = srcHtml
   .replace('  </head>', cssTag)
-  .replace('<script type="module" src="/src/main.ts"></script>', '<script type="module" src="/assets/main.js"></script>');
+  .replace('<script type="module" src="/src/main.ts"></script>', `<script type="module" src="/assets/${jsName}"></script>`);
 
 fs.writeFileSync(path.join(DIST, 'index.html'), prodHtml, 'utf8');
 
@@ -61,10 +82,12 @@ const precacheList = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg
 const swPath = path.join(DIST, 'sw.js');
 if (fs.existsSync(swPath)) {
   const swRaw = fs.readFileSync(swPath, 'utf8');
-  const syncedSw = swRaw.replace(
-    /const PRECACHE_URLS = \[[\s\S]*?\];/,
-    `const PRECACHE_URLS = [\n${precacheList.map((u) => `  '${u}',`).join('\n')}\n];`
-  );
+  const syncedSw = swRaw
+    .replace(/const CACHE_NAME = ['"][^'"]+['"];/, `const CACHE_NAME = 'pianator-offline-${buildId}';`)
+    .replace(
+      /const PRECACHE_URLS = \[[\s\S]*?\];/,
+      `const PRECACHE_URLS = [\n${precacheList.map((u) => `  '${u}',`).join('\n')}\n];`
+    );
   fs.writeFileSync(swPath, syncedSw, 'utf8');
 }
 
@@ -77,4 +100,4 @@ for (const url of precacheList) {
   }
 }
 
-console.log(`[BUILD] Production bundle generated in dist/ (${precacheList.length} PWA precache entries verified).`);
+console.log(`[BUILD] Production bundle generated in dist/ (${jsName}, ${cssName ?? 'no-css'}, cache=${buildId}).`);
