@@ -12,16 +12,29 @@ import {
   type MasteryFilter,
 } from '../progress/libraryFilter';
 import type { SongMasteryRecord } from '../progress/practiceAnalytics';
+import type { PracticeSetlistData } from '../progress/practiceSetlist';
 import type { SongScoreRecord } from '../types/cloud';
 import type { SongCategory, SongTrack } from '../types/piano';
+import { renderSetlistSidebarCard } from './setlistSidebarSection';
 
 // ===== MASTERY FILTER OPTIONS =====
 const MASTERY_FILTERS: Array<{ id: MasteryFilter; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'favorites', label: '★ Favs' },
   { id: 'unplayed', label: 'Unplayed' },
   { id: 'in_progress', label: 'In Progress' },
   { id: 'mastered', label: '3★ Mastered' },
 ];
+
+export interface LibrarySetlistHandlers {
+  onToggleFavorite: (songId: string) => void;
+  onToggleQueue: (songId: string) => void;
+  onMoveQueue: (songId: string, delta: -1 | 1) => void;
+  onRemoveQueue: (songId: string) => void;
+  onStartSetlist: () => void;
+  onAutoFillSetlist: () => void;
+  onClearSetlist: () => void;
+}
 
 // ===== SONG LIBRARY MODAL =====
 export class SongLibraryModal {
@@ -33,6 +46,8 @@ export class SongLibraryModal {
   private masteryFilter: MasteryFilter = 'all';
   private scores = new Map<string, SongScoreRecord>();
   private masteryMap: Record<string, SongMasteryRecord> = {};
+  private setlistData: PracticeSetlistData = { favorites: [], setlist: [] };
+  private setlistHandlers: LibrarySetlistHandlers | null = null;
   private importError: string | null = null;
 
   private onSelect: (song: SongTrack) => void;
@@ -62,6 +77,15 @@ export class SongLibraryModal {
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close();
     });
+  }
+
+  public bindSetlistHandlers(handlers: LibrarySetlistHandlers): void {
+    this.setlistHandlers = handlers;
+  }
+
+  public setSetlistData(data: PracticeSetlistData): void {
+    this.setlistData = data;
+    if (!this.overlay.classList.contains('hidden')) this.render();
   }
 
   public setScores(scores: Map<string, SongScoreRecord>): void {
@@ -120,9 +144,11 @@ export class SongLibraryModal {
   private render(): void {
     const categories: Array<SongCategory | 'All'> = ['All', 'Video Games', 'Classical', 'Folk', 'Drills', 'My Recordings'];
     const allSongs = this.catalog.getAll();
+    const favSet = new Set(this.setlistData.favorites);
     const categoryMatches = this.catalog.search(this.query, this.category);
-    const songs = filterSongsByMastery(categoryMatches, this.masteryFilter, this.masteryMap, this.scores);
+    const songs = filterSongsByMastery(categoryMatches, this.masteryFilter, this.masteryMap, this.scores, favSet);
     const weakest = pickWeakestSong(allSongs, this.masteryMap, this.scores);
+    const setlistHtml = renderSetlistSidebarCard(this.setlistData.setlist, (id) => this.catalog.getById(id));
 
     this.overlay.innerHTML = `
       <div class="modal-card library-modal">
@@ -156,7 +182,7 @@ export class SongLibraryModal {
               ${
                 weakest
                   ? `<button class="pill-btn weakest-btn elastic" data-action="weakest" title="Practice ${this.escapeHtml(weakest.title)}">
-                      <span>⚡ Weakest Song</span>
+                      <span>⚡ Weakest</span>
                     </button>`
                   : ''
               }
@@ -165,15 +191,18 @@ export class SongLibraryModal {
                 <input type="file" id="scoreImportInput" accept=".mid,.midi,.xml,.musicxml,.png,.jpg,.jpeg,.webp,image/*" style="display:none" />
               </label>
             </div>
+            ${setlistHtml}
             ${this.importError ? `<div class="profile-alert" role="alert">${this.escapeHtml(this.importError)}</div>` : ''}
           </aside>
           <div class="song-list">
             ${
               songs.length === 0
-                ? `<div class="empty-state">No scores match this filter. Try switching filter pills or import a .mid/.xml file!</div>`
+                ? `<div class="empty-state">No scores match this filter. Try switching filter pills, starring favorites, or importing a .mid/.xml file!</div>`
                 : songs
                     .map((s) => {
                       const m = resolveSongMastery(s.id, this.masteryMap, this.scores);
+                      const isFav = favSet.has(s.id);
+                      const queueIdx = this.setlistData.setlist.indexOf(s.id);
                       const accBadge =
                         m.bestAccuracy !== null
                           ? `<span class="song-best-badge">${m.bestAccuracy}%</span>`
@@ -189,6 +218,8 @@ export class SongLibraryModal {
                     <div class="song-sub">${this.escapeHtml(s.composer)} • ${s.keySignature} • ${s.bpm} BPM • ${s.notes.length} notes</div>
                   </div>
                   <div class="song-actions">
+                    <button class="icon-btn sm fav-btn elastic ${isFav ? 'active' : ''}" data-fav="${s.id}" title="${isFav ? 'Remove Favorite' : 'Star Favorite'}" aria-label="${isFav ? 'Unstar' : 'Star'} ${this.escapeHtml(s.title)}">${isFav ? '★' : '☆'}</button>
+                    <button class="icon-btn sm queue-btn elastic ${queueIdx >= 0 ? 'queued' : ''}" data-queue="${s.id}" title="${queueIdx >= 0 ? `In Setlist (#${queueIdx + 1}) — click to remove` : 'Add to Practice Setlist'}" aria-label="Queue ${this.escapeHtml(s.title)}">${queueIdx >= 0 ? `#${queueIdx + 1}` : '+'}</button>
                     ${
                       s.isCustom
                         ? `<button class="icon-btn sm elastic" data-edit="${s.id}" title="Edit Score">${ICONS.edit}</button>
@@ -214,6 +245,22 @@ export class SongLibraryModal {
     this.overlay.querySelector('[data-action="weakest"]')?.addEventListener('click', () => {
       if (weakest) this.selectSongById(weakest.id);
     });
+    this.overlay.querySelector('[data-action="start-setlist"]')?.addEventListener('click', () => {
+      this.setlistHandlers?.onStartSetlist();
+      this.close();
+    });
+    this.overlay.querySelector('[data-action="autofill-setlist"]')?.addEventListener('click', () => this.setlistHandlers?.onAutoFillSetlist());
+    this.overlay.querySelector('[data-action="clear-setlist"]')?.addEventListener('click', () => this.setlistHandlers?.onClearSetlist());
+
+    this.overlay.querySelectorAll<HTMLElement>('[data-setlist-up]').forEach((b) =>
+      b.addEventListener('click', () => this.setlistHandlers?.onMoveQueue(b.dataset.setlistUp!, -1))
+    );
+    this.overlay.querySelectorAll<HTMLElement>('[data-setlist-down]').forEach((b) =>
+      b.addEventListener('click', () => this.setlistHandlers?.onMoveQueue(b.dataset.setlistDown!, 1))
+    );
+    this.overlay.querySelectorAll<HTMLElement>('[data-setlist-rm]').forEach((b) =>
+      b.addEventListener('click', () => this.setlistHandlers?.onRemoveQueue(b.dataset.setlistRm!))
+    );
 
     const fileInput = this.overlay.querySelector('#scoreImportInput') as HTMLInputElement | null;
     fileInput?.addEventListener('change', () => {
@@ -250,7 +297,7 @@ export class SongLibraryModal {
       const id = row.dataset.songId!;
       row.addEventListener('click', (e) => {
         const target = e.target as HTMLElement | null;
-        if (target?.closest('[data-edit]') || target?.closest('[data-del]')) return;
+        if (target?.closest('[data-edit],[data-del],[data-fav],[data-queue]')) return;
         this.selectSongById(id);
       });
       row.addEventListener('keydown', (e) => {
@@ -258,6 +305,20 @@ export class SongLibraryModal {
           e.preventDefault();
           this.selectSongById(id);
         }
+      });
+    });
+
+    this.overlay.querySelectorAll<HTMLElement>('[data-fav]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.setlistHandlers?.onToggleFavorite(btn.dataset.fav!);
+      });
+    });
+
+    this.overlay.querySelectorAll<HTMLElement>('[data-queue]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.setlistHandlers?.onToggleQueue(btn.dataset.queue!);
       });
     });
 

@@ -1,7 +1,7 @@
 // made by alienGraphs | Phase 5/6 coordinator for Metronome, Count-In, Tone/Reverb popover, Sustain, and Practice Analytics
 import { MetronomeEngine } from '../audio/metronomeEngine';
 import { VOICE_PRESETS, type PianoSynth, type PianoVoicePreset } from '../audio/pianoSynth';
-import { PracticeAnalyticsStore } from '../progress/practiceAnalytics';
+import { PracticeAnalyticsStore, type ProgressBackupExtras } from '../progress/practiceAnalytics';
 import { toLocalDateKey, type PracticeProgressStore } from '../progress/practiceProgress';
 import type { Difficulty, SessionStats, SongTrack } from '../types/piano';
 import type { AppOverlays } from './appOverlays';
@@ -28,6 +28,8 @@ export class Phase5Coordinator {
   private popover: HTMLElement;
   private countInOverlay: HTMLElement;
   private pulseTimer: number | null = null;
+  private getBackupExtras: (() => ProgressBackupExtras) | null = null;
+  private onBackupExtrasRestored: ((extras: ProgressBackupExtras) => void) | null = null;
 
   constructor(deps: Phase5Deps) {
     this.deps = deps;
@@ -64,6 +66,14 @@ export class Phase5Coordinator {
     this.renderPopover();
   }
 
+  public bindBackupExtras(
+    getExtras: () => ProgressBackupExtras,
+    onRestored: (extras: ProgressBackupExtras) => void
+  ): void {
+    this.getBackupExtras = getExtras;
+    this.onBackupExtrasRestored = onRestored;
+  }
+
   // ===== ANALYTICS & BACKUP HELPERS =====
   public recordSongMastery(song: SongTrack, stats: SessionStats, difficulty: Difficulty): void {
     const rec = this.analytics.recordSongCompletion(song.id, song.title, stats.accuracy, stats.score, difficulty);
@@ -73,7 +83,7 @@ export class Phase5Coordinator {
   }
 
   private downloadBackupJson(): void {
-    const json = this.analytics.exportBackup(this.deps.progress);
+    const json = this.analytics.exportBackup(this.deps.progress, this.getBackupExtras?.());
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -81,16 +91,16 @@ export class Phase5Coordinator {
     a.download = `pianator-progress-${toLocalDateKey()}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.deps.hud.showToast('Exported practice progress JSON backup!', 2400);
+    this.deps.hud.showToast('Exported practice progress, setlists & warmup JSON backup!', 2400);
   }
 
   private importBackupJson(raw: string): void {
-    const res = this.analytics.restoreBackup(raw, this.deps.progress);
+    const res = this.analytics.restoreBackup(raw, this.deps.progress, (extras) => this.onBackupExtrasRestored?.(extras));
     if (!res.ok) {
       this.deps.hud.showToast(`Restore failed: ${res.error}`, 3400);
       return;
     }
-    this.deps.hud.showToast(`Restored backup (${res.songCount} mastered songs)!`, 2800);
+    this.deps.hud.showToast(`Restored backup (${res.songCount} mastered songs & setlists)!`, 2800);
   }
 
   // ===== POPOVER TOGGLE =====

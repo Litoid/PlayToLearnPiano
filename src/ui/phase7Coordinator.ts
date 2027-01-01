@@ -169,9 +169,15 @@ export class Phase7Coordinator {
     }
   }
 
+  private onWarmupCompleted: ((xpReward: number) => number) | null = null;
+
+  public bindWarmupCompletionHandler(fn: (xpReward: number) => number): void {
+    this.onWarmupCompleted = fn;
+  }
+
   private awardWarmupCredit(snap: WarmupSnapshot): void {
     this.deps.progress.addMinutes(snap.minutesReward);
-    const totalXp = this.addWarmupXp(snap.xpReward);
+    const totalXp = this.onWarmupCompleted ? this.onWarmupCompleted(snap.xpReward) : this.addWarmupXp(snap.xpReward);
     this.deps.hud.setMascotMood('happy');
     this.deps.hud.showToast(
       `Daily Warmup Done! +${snap.xpReward} XP (Total ${totalXp} XP) & +${snap.minutesReward}m streak credit!`,
