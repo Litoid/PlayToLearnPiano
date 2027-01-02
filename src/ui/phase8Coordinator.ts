@@ -296,15 +296,28 @@ export class Phase8Coordinator {
     this.deps.overlays.profileModal.updateWarmupMastery(summary);
   }
 
+  private getSongNotesForBackup: (() => import('../progress/songNotesStore').SongPracticeNotesMap) | null = null;
+  private onSongNotesRestored: ((notes: import('../progress/songNotesStore').SongPracticeNotesMap) => void) | null = null;
+
+  public bindSongNotesBackup(
+    getNotes: () => import('../progress/songNotesStore').SongPracticeNotesMap,
+    onRestored: (notes: import('../progress/songNotesStore').SongPracticeNotesMap) => void
+  ): void {
+    this.getSongNotesForBackup = getNotes;
+    this.onSongNotesRestored = onRestored;
+  }
+
   private bindBackupSync(): void {
     this.deps.phase5.bindBackupExtras(
       () => ({
         setlist: this.setlists.getData(),
         warmup: this.warmupStats.getData(),
+        ...(this.getSongNotesForBackup ? { songNotes: this.getSongNotesForBackup() } : {}),
       }),
       (extras) => {
         if (extras.setlist) this.setlists.replaceFromBackup(extras.setlist);
         if (extras.warmup) this.warmupStats.replaceFromBackup(extras.warmup);
+        if (extras.songNotes) this.onSongNotesRestored?.(extras.songNotes);
         this.refreshWarmupMasteryCard();
       }
     );

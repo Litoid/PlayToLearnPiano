@@ -38,6 +38,7 @@ export class Phase9Coordinator {
   public readonly tempoRamp = new TempoRampTrainer();
   private deps: Phase9Deps;
   private rampBannerEl: HTMLElement;
+  private rampListeners = new Set<(snap: ReturnType<TempoRampTrainer['getSnapshot']>) => void>();
 
   constructor(deps: Phase9Deps) {
     this.deps = deps;
@@ -62,15 +63,23 @@ export class Phase9Coordinator {
     deps.phase8.bindShareCardHandler((ctx) => void this.handleShareCard(ctx));
   }
 
+  public subscribeRamp(fn: (snap: ReturnType<TempoRampTrainer['getSnapshot']>) => void): () => void {
+    this.rampListeners.add(fn);
+    fn(this.tempoRamp.getSnapshot());
+    return () => this.rampListeners.delete(fn);
+  }
+
+  private emitRamp(): void {
+    const snap = this.tempoRamp.getSnapshot();
+    for (const fn of this.rampListeners) fn(snap);
+  }
+
   // ===== TEMPO RAMP LIFECYCLE =====
   public toggleTempoRamp(): void {
     const song = this.deps.getCurrentSong();
     const snap = this.tempoRamp.getSnapshot();
     if (snap.enabled && snap.conquered) {
-      const next = this.tempoRamp.resetProgress(song.id);
-      this.deps.onSetSpeed(next.currentSpeed);
-      this.hideRampBanner();
-      this.deps.hud.showToast('Tempo Ramp reset to 60%! Clean runs (>=90%) step up automatically.', 2600);
+      this.resetTempoRamp();
       return;
     }
 
@@ -82,6 +91,27 @@ export class Phase9Coordinator {
     } else {
       this.deps.hud.showToast('Tempo Ramp OFF', 1600);
     }
+    this.deps.phase5.refreshPopover();
+    this.emitRamp();
+  }
+
+  public resetTempoRamp(): void {
+    const song = this.deps.getCurrentSong();
+    const next = this.tempoRamp.resetProgress(song.id);
+    this.deps.onSetSpeed(next.currentSpeed);
+    this.hideRampBanner();
+    this.deps.phase5.refreshPopover();
+    this.emitRamp();
+    this.deps.hud.showToast('Tempo Ramp reset to 60%! Clean runs (>=90%) step up automatically.', 2400);
+  }
+
+  public disableTempoRamp(): void {
+    if (!this.tempoRamp.isEnabled()) return;
+    this.tempoRamp.setEnabled(false);
+    this.hideRampBanner();
+    this.deps.phase5.refreshPopover();
+    this.emitRamp();
+    this.deps.hud.showToast('Tempo Ramp OFF', 1600);
   }
 
   public onSongLoaded(song: SongTrack): void {
@@ -91,11 +121,13 @@ export class Phase9Coordinator {
       this.deps.onSetSpeed(resetSpeed);
       this.deps.phase5.refreshPopover();
     }
+    this.emitRamp();
   }
 
   public onSpeedChanged(speed: number): void {
     this.tempoRamp.syncExternalSpeed(speed);
     this.deps.phase5.refreshPopover();
+    this.emitRamp();
   }
 
   public onSongFinished(song: SongTrack, stats: SessionStats): void {
@@ -103,6 +135,7 @@ export class Phase9Coordinator {
     if (!outcome.active) return;
 
     this.deps.phase5.refreshPopover();
+    this.emitRamp();
     if (outcome.steppedUp) {
       this.deps.onSetSpeed(outcome.nextSpeed);
       this.playCelebrationArpeggio(false);
