@@ -27,6 +27,7 @@ import { Phase4Coordinator } from './ui/phase4Coordinator';
 import { Phase5Coordinator } from './ui/phase5Coordinator';
 import { Phase7Coordinator } from './ui/phase7Coordinator';
 import { Phase8Coordinator } from './ui/phase8Coordinator';
+import { Phase9Coordinator } from './ui/phase9Coordinator';
 import { TimelineBar } from './ui/timelineBar';
 import { TopHud } from './ui/topHud';
 import { enterFullscreenLandscape, KeyboardCamera, toggleFullscreenLandscape } from './ui/viewportCamera';
@@ -50,6 +51,7 @@ class PianatorApp {
   private phase5: Phase5Coordinator;
   private phase7: Phase7Coordinator;
   private phase8: Phase8Coordinator;
+  private phase9: Phase9Coordinator;
   private overlays: AppOverlays;
   private playShell: HTMLElement;
   private currentSong: SongTrack;
@@ -106,9 +108,7 @@ class PianatorApp {
       onEditCustom: (song) => this.openScoreEditor(song),
       onDeleteCustom: (id) => { this.catalog.deleteCustomTrack(id); void this.cloud.deleteTrackFromCloud(id); },
       onImportTrack: (track) => {
-        this.catalog.saveCustomTrack(track);
-        if (this.session.mode === 'free') this.setMode('wait');
-        this.loadSong(track);
+        this.catalog.saveCustomTrack(track); if (this.session.mode === 'free') this.setMode('wait'); this.loadSong(track);
         this.hud.showToast(`Imported "${track.title}" (${track.notes.length} notes)!`, 3200);
         if (this.cloud.sync.isSignedIn()) void this.cloud.saveTrackToCloud(track);
       },
@@ -117,21 +117,13 @@ class PianatorApp {
       onSensitivity: (v) => this.mic.setSensitivity(v),
       onCloseCal: () => { this.mic.cancelCalibration(); if (this.cloud.sync.isSignedIn()) void this.cloud.syncCurrentCalibration(false); },
       onEditorBack: () => this.setView('play'),
-      onEditorSaveAndPlay: (track) => {
-        this.catalog.saveCustomTrack(track); this.setView('play'); this.setMode('wait'); this.loadSong(track);
-        void this.cloud.saveTrackToCloud(track);
-      },
-      onLaunchGate: (enableMic) => void this.acceptLaunchGate(enableMic),
-      onPortraitOpenEditor: () => this.openScoreEditor(),
-      onProfileSignIn: () => this.cloud.signIn(), onProfileSignOut: () => this.cloud.signOut(),
-      onProfileSyncCalibration: () => this.cloud.syncCurrentCalibration(true),
+      onEditorSaveAndPlay: (track) => { this.catalog.saveCustomTrack(track); this.setView('play'); this.setMode('wait'); this.loadSong(track); void this.cloud.saveTrackToCloud(track); },
+      onLaunchGate: (enableMic) => void this.acceptLaunchGate(enableMic), onPortraitOpenEditor: () => this.openScoreEditor(),
+      onProfileSignIn: () => this.cloud.signIn(), onProfileSignOut: () => this.cloud.signOut(), onProfileSyncCalibration: () => this.cloud.syncCurrentCalibration(true),
     });
     this.mic = new AcousticMicDetector({
       onNotesChanged: (active, trig, tel) => this.handleMicUpdate(active, trig, tel),
-      onCalibrationUpdate: (cal) => {
-        this.overlays.calibrationModal.updateCalibration(cal); this.hud.showCalibration(cal);
-        if (cal.phase === 'done' && this.cloud.sync.isSignedIn()) void this.cloud.syncCurrentCalibration(false);
-      },
+      onCalibrationUpdate: (cal) => { this.overlays.calibrationModal.updateCalibration(cal); this.hud.showCalibration(cal); if (cal.phase === 'done' && this.cloud.sync.isSignedIn()) void this.cloud.syncCurrentCalibration(false); },
       onError: (msg) => { this.hud.setMicActive(false); this.hud.showToast(msg, 3600); },
     });
     this.cloud = new AppCloudController(this.catalog, this.mic, this.hud, this.overlays);
@@ -143,8 +135,7 @@ class PianatorApp {
     });
     this.phase5 = new Phase5Coordinator({
       root, stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, progress: this.phase4.progress,
-      getSongBpm: () => this.currentSong.bpm, getSpeed: () => this.session.speed,
-      onCountInComplete: () => this.beginActivePlayback(),
+      getSongBpm: () => this.currentSong.bpm, getSpeed: () => this.session.speed, onCountInComplete: () => this.beginActivePlayback(),
     });
     this.phase7 = new Phase7Coordinator({
       stageShell: q('#stageShell'), synth: this.synth, hud: this.hud, overlays: this.overlays, progress: this.phase4.progress,
@@ -155,6 +146,11 @@ class PianatorApp {
       phase5: this.phase5, phase7: this.phase7, getCloudScores: () => this.cloud.sync.getSnapshot().scores,
       getCurrentSong: () => this.currentSong, onOpenWarmup: () => this.phase7.toggleWarmup(),
       onSelectSong: (song, autoStart) => { if (this.session.mode === 'free') this.setMode('wait'); this.loadSong(song); if (autoStart) void this.togglePlay(); },
+    });
+    this.phase9 = new Phase9Coordinator({
+      stageShell: q('#stageShell'), catalog: this.catalog, synth: this.synth, hud: this.hud, overlays: this.overlays,
+      phase4: this.phase4, phase5: this.phase5, phase8: this.phase8, getCurrentSong: () => this.currentSong,
+      getSpeed: () => this.session.speed, onSetSpeed: (s) => this.setSpeed(s), onReplaySong: () => this.restartSong(),
     });
     this.overlays.profileModal.bindQuickTools({
       onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'), onToggleZoomMode: () => this.applyZoom('toggle'),
@@ -189,15 +185,10 @@ class PianatorApp {
     if (ok) this.hud.setMascotMood('listening');
     return ok;
   }
-  private async handleFullscreenToggle(): Promise<void> {
-    await toggleFullscreenLandscape();
-    window.setTimeout(() => this.resizeCanvases(), 120);
-  }
+  private async handleFullscreenToggle(): Promise<void> { await toggleFullscreenLandscape(); window.setTimeout(() => this.resizeCanvases(), 120); }
   private async openCalibration(): Promise<void> {
     if (!(await this.ensureMicActive())) return;
-    this.pausePlayback();
-    void setPracticeKeepAwake(true);
-    this.overlays.calibrationModal.open(true);
+    this.pausePlayback(); void setPracticeKeepAwake(true); this.overlays.calibrationModal.open(true);
   }
   private resizeCanvases(): void { this.canvasView.resize(); this.phase3.resize(); }
 
@@ -209,22 +200,17 @@ class PianatorApp {
     this.session.loadNotes(this.adaptedNotes);
     this.session.isPlaying = false;
     this.visibleRange = this.camera.snapToSong(this.adaptedNotes, this.session.mode);
-    this.hud.setSongTitle(song.title);
-    this.phase7.setSongTitle(song.title, song.composer);
-    this.phase7.setPlayingState(false);
-    this.hud.setPlaying(false);
+    this.hud.setSongTitle(song.title); this.phase7.setSongTitle(song.title, song.composer);
+    this.phase7.setPlayingState(false); this.hud.setPlaying(false);
     this.hud.setZoomLabel(this.camera.getLabel(), this.camera.autoMode);
     this.hud.updateStats(this.session.stats);
     this.timeline.configure(this.session.duration, song.sections, this.adaptedNotes);
     this.phase3.onSongLoaded(song, this.adaptedNotes, this.session.duration);
-    this.phase5.onTempoChanged();
-    this.phase8.onSongLoaded(song, this.difficulty, this.handFilter);
+    this.phase5.onTempoChanged(); this.phase8.onSongLoaded(song, this.difficulty, this.handFilter); this.phase9.onSongLoaded(song);
     this.canvasView.clearEffects();
   }
   private applyZoom(kind: 'in' | 'out' | 'toggle'): void {
-    if (kind === 'in') this.camera.zoomIn();
-    else if (kind === 'out') this.camera.zoomOut();
-    else this.camera.toggleAutoOrFull();
+    if (kind === 'in') this.camera.zoomIn(); else if (kind === 'out') this.camera.zoomOut(); else this.camera.toggleAutoOrFull();
     this.hud.setZoomLabel(this.camera.getLabel(), this.camera.autoMode);
   }
   private beginActivePlayback(): void {
@@ -243,21 +229,15 @@ class PianatorApp {
     this.beginActivePlayback();
   }
   private restartSong(): void {
-    this.phase5.cancelCountIn(); this.session.reset(); this.phase3.onRestartSong(); this.phase8.onReset();
+    this.phase5.cancelCountIn(); this.session.reset(); this.phase3.onRestartSong(); this.phase8.onReset(); this.phase9.hideRampBanner();
     this.hud.updateStats(this.session.stats); this.timeline.update(this.session.playhead); this.canvasView.clearEffects();
     if (this.phase5.startPlaybackWithOptionalCountIn(true)) { this.hud.setPlaying(true); void setPracticeKeepAwake(true); return; }
     this.beginActivePlayback();
   }
-
   private setMode(mode: PlayMode): void {
-    this.phase5.cancelCountIn();
-    this.session.mode = mode;
-    this.hud.setMode(mode);
-    this.phase3.onModeChanged(mode === 'free');
+    this.phase5.cancelCountIn(); this.session.mode = mode; this.hud.setMode(mode); this.phase3.onModeChanged(mode === 'free');
     if (mode === 'free') {
-      this.session.isPlaying = false;
-      this.hud.setPlaying(false);
-      this.visibleRange = this.camera.snapToSong([], 'free');
+      this.session.isPlaying = false; this.hud.setPlaying(false); this.visibleRange = this.camera.snapToSong([], 'free');
       this.hud.setFreeRecordingState(this.recorder.isRecording, this.recorder.notes.length);
       this.hud.showToast('Free Mode: Play your piano and hit Rec to capture a score!');
     } else {
@@ -265,51 +245,34 @@ class PianatorApp {
       this.loadSong(this.currentSong);
     }
   }
-
   private setDifficulty(diff: Difficulty): void { this.difficulty = diff; this.hud.setDifficulty(diff); this.loadSong(this.currentSong); }
   private setHandFilter(hand: HandFilter): void { this.handFilter = hand; this.hud.setHandFilter(hand); this.loadSong(this.currentSong); }
-  private setSpeed(speed: number): void { this.session.speed = speed; this.hud.setSpeed(speed); this.phase5.onTempoChanged(); }
+  private setSpeed(speed: number): void { this.session.speed = speed; this.hud.setSpeed(speed); this.phase5.onTempoChanged(); this.phase9.onSpeedChanged(speed); }
   private toggleMute(): void { const next = !this.synth.isMuted(); this.synth.setMuted(next); this.hud.setMuted(next); }
-
   private async toggleMic(): Promise<void> {
-    if (this.mic.isRunning()) {
-      this.mic.stop(); this.touchOnlyPreferred = true; this.hud.setMicActive(false); this.hud.setMascotMood('idle');
-    } else {
-      this.touchOnlyPreferred = false;
-      if (await this.ensureMicActive()) this.hud.showToast('Phone Mic ON! Tap Calibrate next to your piano.');
-    }
+    if (this.mic.isRunning()) { this.mic.stop(); this.touchOnlyPreferred = true; this.hud.setMicActive(false); this.hud.setMascotMood('idle'); }
+    else { this.touchOnlyPreferred = false; if (await this.ensureMicActive()) this.hud.showToast('Phone Mic ON! Tap Calibrate next to your piano.'); }
   }
 
   // ===== FREE MODE & SCORE EDITOR =====
   private toggleFreeRecording(): void {
     const now = performance.now();
     if (this.recorder.isRecording) {
-      this.recorder.stopRecording(now);
-      this.hud.setFreeRecordingState(false, this.recorder.notes.length);
-      this.hud.showToast(`Captured ${this.recorder.notes.length} notes! Tap Score to edit.`);
-      void setPracticeKeepAwake(false);
+      this.recorder.stopRecording(now); this.hud.setFreeRecordingState(false, this.recorder.notes.length);
+      this.hud.showToast(`Captured ${this.recorder.notes.length} notes! Tap Score to edit.`); void setPracticeKeepAwake(false);
     } else {
-      this.recorder.startRecording(now);
-      this.hud.setFreeRecordingState(true, this.recorder.notes.length);
-      this.hud.setMascotMood('listening');
-      void setPracticeKeepAwake(true);
+      this.recorder.startRecording(now); this.hud.setFreeRecordingState(true, this.recorder.notes.length);
+      this.hud.setMascotMood('listening'); void setPracticeKeepAwake(true);
     }
   }
-
   private clearFreeRecording(): void { this.freeBridge.clear(); this.hud.setFreeRecordingState(false, 0); }
-
   private openScoreEditor(existingTrack?: SongTrack): void {
     if (this.recorder.isRecording) { this.recorder.stopRecording(performance.now()); this.hud.setFreeRecordingState(false, this.recorder.notes.length); }
-    this.pausePlayback();
-    this.setView('editor');
-    this.overlays.editorView.open(existingTrack);
+    this.pausePlayback(); this.setView('editor'); this.overlays.editorView.open(existingTrack);
   }
-
   private setView(nextView: AppView): void {
-    this.view = nextView;
-    this.playShell.classList.toggle('hidden', nextView === 'editor');
-    if (nextView === 'editor') void unlockOrientationForEditor();
-    else void lockPlayLandscape();
+    this.view = nextView; this.playShell.classList.toggle('hidden', nextView === 'editor');
+    if (nextView === 'editor') void unlockOrientationForEditor(); else void lockPlayLandscape();
     this.updateOrientationGuard();
     if (nextView === 'play') requestAnimationFrame(() => this.resizeCanvases());
   }
@@ -320,38 +283,28 @@ class PianatorApp {
     const cnt = isDown ? this.freeBridge.onNoteStart(midi, performance.now()) : this.freeBridge.onNoteEnd(midi, performance.now());
     this.hud.setFreeRecordingState(this.recorder.isRecording, cnt);
   }
-
   private handleManualPress(midi: number): void {
     if (this.manualMidis.has(midi)) return;
     this.manualMidis.add(midi); this.pendingTriggers.push(midi); this.synth.noteOn(midi, 0.8); this.syncFreeInput(midi, true);
   }
-
   private handleManualRelease(midi: number): void { this.manualMidis.delete(midi); this.synth.noteOff(midi); this.syncFreeInput(midi, false); }
   private handleMidiPress(midi: number, velocity: number): void { this.pendingTriggers.push(midi); this.synth.noteOn(midi, velocity); this.syncFreeInput(midi, true); }
   private handleMidiRelease(midi: number): void { this.synth.noteOff(midi); this.syncFreeInput(midi, false); }
-
   private handleMicUpdate(active: Set<number>, newlyTriggered: number[], tel: MicLiveTelemetry): void {
     this.overlays.calibrationModal.updateTelemetry(tel);
-    const prev = this.micMidis;
-    this.micMidis = active;
+    const prev = this.micMidis; this.micMidis = active;
     for (const m of newlyTriggered) { this.pendingTriggers.push(m); this.syncFreeInput(m, true); }
     for (const m of prev) if (!active.has(m)) this.syncFreeInput(m, false);
   }
-
   private updateOrientationGuard(): void {
     const isPortraitPhone = window.innerHeight > window.innerWidth && window.innerWidth < 900;
     const shouldBlock = this.view === 'play' && isPortraitPhone;
     this.overlays.portraitGuard.classList.toggle('hidden', !shouldBlock);
     this.overlays.launchGate.classList.toggle('hidden', shouldBlock || this.launchGateDismissed || this.view === 'editor');
   }
-
   private bindGlobalListeners(): void {
-    const onViewport = (): void => {
-      this.updateOrientationGuard();
-      if (this.view === 'play') { this.resizeCanvases(); window.setTimeout(() => this.resizeCanvases(), 180); }
-    };
-    window.addEventListener('resize', onViewport);
-    document.addEventListener('fullscreenchange', onViewport);
+    const onViewport = (): void => { this.updateOrientationGuard(); if (this.view === 'play') { this.resizeCanvases(); window.setTimeout(() => this.resizeCanvases(), 180); } };
+    window.addEventListener('resize', onViewport); document.addEventListener('fullscreenchange', onViewport);
     bindDesktopKeyboard({ isEnabled: () => this.view === 'play', onTogglePlay: () => void this.togglePlay(), onPress: (m) => this.handleManualPress(m), onRelease: (m) => this.handleManualRelease(m), onSustainChange: (d) => this.synth.setSustain(d) });
   }
 
@@ -376,15 +329,17 @@ class PianatorApp {
       if (step.finished && this.session.isPlaying) {
         this.pausePlayback(); this.hud.setMascotMood('happy'); this.phase3.onSongFinished();
         this.phase4.onSongFinished(this.session.stats); this.phase5.recordSongMastery(this.currentSong, this.session.stats, this.difficulty);
-        this.phase8.onSongFinished(this.currentSong, this.session.stats);
+        this.phase8.onSongFinished(this.currentSong, this.session.stats); this.phase9.onSongFinished(this.currentSong, this.session.stats);
         void this.cloud.recordCompletedSong(this.currentSong, this.session.stats, this.difficulty);
       }
       this.hud.updateStats(this.session.stats); this.timeline.update(this.session.playhead);
       const hideBars = this.phase4.shouldHideFallingBars() || this.phase7.isWarmupOpen();
+      const backingVis = hideBars ? { activeMidis: new Set<number>(), notes: [] } : this.phase8.getBackingVisualState();
       this.canvasView.render({
         mode: this.session.mode, playhead: this.session.playhead, isFrozenWaiting: this.session.isFrozenWaiting,
         noteStates: hideBars ? [] : this.session.noteStates, minMidi: this.visibleRange[0], maxMidi: this.visibleRange[1],
-        activeInputMidis: activeInput, wrongMidis: this.session.getActiveWrongKeys(nowMs), freeTrails: this.freeBridge.trails, nowMs,
+        activeInputMidis: activeInput, wrongMidis: this.session.getActiveWrongKeys(nowMs),
+        backingActiveMidis: backingVis.activeMidis, backingNotes: backingVis.notes, freeTrails: this.freeBridge.trails, nowMs,
       }, dtSec);
     }
     requestAnimationFrame(this.frameLoop);

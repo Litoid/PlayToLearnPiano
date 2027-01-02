@@ -59,6 +59,14 @@ export function renderWarmupMasteryCard(summary: WarmupMasterySummary | null): s
           ${esc(recommendation.ctaLabel)}
         </button>
       </div>
+
+      <div class="wm-share-row">
+        <span class="wm-share-hint">Share progress or back up setlists</span>
+        <div class="wm-share-actions">
+          <button class="pill-btn sm primary elastic" data-act="share-practice-card">📋 Copy / Share Practice Card</button>
+          <button class="pill-btn sm elastic" data-act="export-setlist-json">⬇ Setlists &amp; Recordings JSON</button>
+        </div>
+      </div>
     </section>
   `;
 }
