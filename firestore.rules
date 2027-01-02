@@ -19,6 +19,8 @@ rules_version = '2';
 //     earTrainerSolved: int (optional, 0..1000000),
 //     dailyLogJson: string (optional, 2..4000),
 //     badgesJson: string (optional, 2..2000),
+//     setlistJson: string (optional, 2..8000),
+//     songNotesJson: string (optional, 2..60000),
 //     updatedAt: string (required, <= 64)
 //   Collection scores (ID: {scoreId}) ->
 //     ownerId: string (required, immutable, == auth.uid, <= 128),
@@ -109,6 +111,8 @@ service cloud.firestore {
           'earTrainerSolved',
           'dailyLogJson',
           'badgesJson',
+          'setlistJson',
+          'songNotesJson',
           'updatedAt'
         ])
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
@@ -128,6 +132,8 @@ service cloud.firestore {
         && (!('earTrainerSolved' in data) || (data.earTrainerSolved is int && data.earTrainerSolved >= 0 && data.earTrainerSolved <= 1000000))
         && (!('dailyLogJson' in data) || (data.dailyLogJson is string && data.dailyLogJson.size() >= 2 && data.dailyLogJson.size() <= 4000))
         && (!('badgesJson' in data) || (data.badgesJson is string && data.badgesJson.size() >= 2 && data.badgesJson.size() <= 2000))
+        && (!('setlistJson' in data) || (data.setlistJson is string && data.setlistJson.size() >= 2 && data.setlistJson.size() <= 8000))
+        && (!('songNotesJson' in data) || (data.songNotesJson is string && data.songNotesJson.size() >= 2 && data.songNotesJson.size() <= 60000))
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 

@@ -283,6 +283,24 @@ export class CloudSyncService {
     });
   }
 
+  public async savePracticeExtras(fields: { setlistJson?: string; songNotesJson?: string }): Promise<boolean> {
+    const u = auth.currentUser;
+    if (!u) return false;
+    const base = this.state.profile ?? createDefaultProfile(toAuthSummary(u));
+    const next: UserProfileData = {
+      ...base,
+      uid: u.uid,
+      updatedAt: new Date().toISOString(),
+    };
+    if (typeof fields.setlistJson === 'string' && fields.setlistJson.length >= 2 && fields.setlistJson.length <= 8000) {
+      next.setlistJson = fields.setlistJson;
+    }
+    if (typeof fields.songNotesJson === 'string' && fields.songNotesJson.length >= 2 && fields.songNotesJson.length <= 60000) {
+      next.songNotesJson = fields.songNotesJson;
+    }
+    return this.writeProfile(next);
+  }
+
   private async writeProfile(profile: UserProfileData): Promise<boolean> {
     try {
       await setDoc(doc(db, 'users', profile.uid), profile, { merge: true });

@@ -13,6 +13,7 @@ import {
 } from '../progress/libraryFilter';
 import type { SongMasteryRecord } from '../progress/practiceAnalytics';
 import type { PracticeSetlistData } from '../progress/practiceSetlist';
+import { renderAccuracyTrendBadge, resolveSongAccuracyTrend } from '../progress/songAccuracyTrend';
 import type { SongScoreRecord } from '../types/cloud';
 import type { SongCategory, SongTrack } from '../types/piano';
 import { renderSetlistSidebarCard } from './setlistSidebarSection';
@@ -201,6 +202,8 @@ export class SongLibraryModal {
                 : songs
                     .map((s) => {
                       const m = resolveSongMastery(s.id, this.masteryMap, this.scores);
+                      const trend = m.played ? resolveSongAccuracyTrend(s.id, this.masteryMap, this.scores) : null;
+                      const trendBadge = renderAccuracyTrendBadge(trend);
                       const isFav = favSet.has(s.id);
                       const queueIdx = this.setlistData.setlist.indexOf(s.id);
                       const accBadge =
@@ -214,6 +217,7 @@ export class SongLibraryModal {
                       <span class="song-title">${this.escapeHtml(s.title)}</span>
                       ${renderStarPips(m.stars)}
                       ${accBadge}
+                      ${trendBadge}
                     </div>
                     <div class="song-sub">${this.escapeHtml(s.composer)} • ${s.keySignature} • ${s.bpm} BPM • ${s.notes.length} notes</div>
                   </div>

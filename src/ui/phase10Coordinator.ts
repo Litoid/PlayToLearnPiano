@@ -3,6 +3,7 @@ import '../styles/phase10.css';
 import type { AppCloudController } from '../cloud/appCloudController';
 import type { TempoRampSnapshot } from '../coach/tempoRampTrainer';
 import type { SongCatalog } from '../data/songCatalog';
+import { computeBookmarkLoopRange } from '../progress/bookmarkLoop';
 import { parseAndValidateSetlistRecordingsBundle } from '../progress/setlistImport';
 import {
   formatBookmarkTime,
@@ -29,7 +30,9 @@ export interface Phase10Deps {
   phase9: Phase9Coordinator;
   getCurrentSong: () => SongTrack;
   getPlayhead: () => number;
+  getDuration: () => number;
   onSeek: (targetSec: number) => void;
+  onLoopBookmark: (label: string, startSec: number, endSec: number) => void;
 }
 
 // ===== PURE FORMATTERS =====
@@ -178,21 +181,37 @@ export class Phase10Coordinator {
     const curSec = this.deps.getPlayhead();
     const curClock = formatBookmarkTime(curSec);
 
+    const signedIn = this.deps.cloud.sync.isSignedIn();
+    const songDur = this.deps.getDuration();
+
     const bookmarksHtml =
       entry.bookmarks.length === 0
-        ? `<div class="sn-empty">No bookmarks yet — tap <b>+ Bookmark</b> at any tricky bar to jump straight back later.</div>`
+        ? `<div class="sn-empty">No bookmarks yet — tap <b>+ Bookmark</b> at any tricky bar to jump or loop later.</div>`
         : entry.bookmarks
-            .map(
-              (bm) => `
+            .map((bm) => {
+              const range = computeBookmarkLoopRange(entry.bookmarks, bm.id, songDur);
+              const loopHint = range
+                ? `Loop ${formatBookmarkTime(range.startTime)}–${formatBookmarkTime(range.endTime)}`
+                : 'Loop bookmark';
+              return `
             <div class="sn-bm-row">
               <button type="button" class="sn-bm-jump elastic" data-bm-jump="${bm.timeSec}" data-bm-label="${this.esc(bm.label)}">
                 <span class="sn-bm-time">🔖 ${formatBookmarkTime(bm.timeSec)}</span>
                 <span class="sn-bm-label">${this.esc(bm.label)}</span>
               </button>
+              <button type="button" class="sn-bm-loop elastic" data-bm-loop="${this.esc(bm.id)}" title="${loopHint}" aria-label="Loop ${this.esc(bm.label)}">🔁 Loop</button>
               <button type="button" class="sn-bm-del elastic" data-bm-del="${this.esc(bm.id)}" title="Remove bookmark" aria-label="Remove bookmark">✕</button>
-            </div>`
-            )
+            </div>`;
+            })
             .join('');
+
+    const savedHint = signedIn
+      ? entry.note
+        ? 'Synced to cloud ☁️'
+        : 'Auto-saves & syncs to cloud ☁️'
+      : entry.note
+        ? 'Saved locally'
+        : 'Auto-saves & included in JSON backup';
 
     this.notesPopoverEl.innerHTML = `
       <div class="sn-head">
@@ -212,7 +231,7 @@ export class Phase10Coordinator {
         placeholder="e.g. Watch LH thumb crossing in bar 8, keep wrist relaxed..."
       >${this.esc(entry.note)}</textarea>
       <div class="sn-note-meta">
-        <span class="sn-saved-hint" id="snSavedHint">${entry.note ? 'Saved locally' : 'Auto-saves & included in JSON backup'}</span>
+        <span class="sn-saved-hint" id="snSavedHint">${savedHint}</span>
         <span class="sn-char-count">${entry.note.length}/${MAX_NOTE_CHARS}</span>
       </div>
 
@@ -248,7 +267,7 @@ export class Phase10Coordinator {
       if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
       this.saveTimer = window.setTimeout(() => {
         this.songNotes.setNote(songId, textarea.value);
-        if (hintEl) hintEl.textContent = 'Saved ✓';
+        if (hintEl) hintEl.textContent = this.deps.cloud.sync.isSignedIn() ? 'Synced to cloud ☁️' : 'Saved ✓';
       }, 260);
     });
 
@@ -278,6 +297,18 @@ export class Phase10Coordinator {
         if (!Number.isFinite(sec)) return;
         this.deps.onSeek(sec);
         this.deps.hud.showToast(`Jumped to "${label}" (${formatBookmarkTime(sec)})`, 1600);
+      });
+    });
+
+    this.notesPopoverEl.querySelectorAll<HTMLElement>('[data-bm-loop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bmLoop;
+        if (!id) return;
+        const entry = this.songNotes.getForSong(songId);
+        const range = computeBookmarkLoopRange(entry.bookmarks, id, this.deps.getDuration());
+        if (!range) return;
+        this.deps.onLoopBookmark(range.label, range.startTime, range.endTime);
+        this.closeNotesPopover();
       });
     });
 

@@ -108,6 +108,19 @@ export class Phase3Coordinator {
     this.staff.resize();
   }
 
+  public startCustomLoop(label: string, startTime: number, endTime: number): void {
+    this.startWeakDrill({
+      label,
+      startTime,
+      endTime,
+      misses: 0,
+      wrongKeys: 0,
+      avgHesitationMs: 0,
+      accuracy: 100,
+      struggleScore: 0,
+    });
+  }
+
   private startWeakDrill(section: WeakSectionReport): void {
     const loop = this.coach.startLoop(section);
     const startSpeed = loop.stages[loop.stageIndex];
