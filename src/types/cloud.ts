@@ -27,6 +27,8 @@ export interface UserProfileData {
   earTrainerSolved?: number;
   dailyLogJson?: string;
   badgesJson?: string;
+  setlistJson?: string;
+  songNotesJson?: string;
   updatedAt: string;
 }
 

@@ -1,0 +1,95 @@
+/* made by alienGraphs | Phase 11 styles for Bookmark-to-Loop 1-Tap Drill button and Song Library accuracy trend sparkline */
+
+/* ===== BOOKMARK 1-TAP LOOP BUTTON ===== */
+.sn-bm-loop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sn-bm-loop:hover {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+/* ===== SONG LIBRARY RECENT ACCURACY TREND BADGE ===== */
+.song-trend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.song-trend-badge.trend-up {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+}
+
+.song-trend-badge.trend-down {
+  border-color: rgba(251, 113, 133, 0.5);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+}
+
+.song-trend-badge.trend-flat {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+
+.song-trend-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 11px;
+}
+
+.song-trend-bars .st-bar {
+  display: block;
+  width: 3px;
+  min-height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.song-trend-bars .st-bar.last {
+  opacity: 1;
+}
+
+.song-trend-delta {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .sn-bm-loop {
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  .song-trend-badge {
+    padding: 2px 5px;
+    font-size: 9.5px;
+  }
+}

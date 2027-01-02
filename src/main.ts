@@ -8,10 +8,12 @@ import './styles/phase4.css';
 import './styles/phase5.css';
 import './styles/phase6.css';
 import './styles/phase7.css';
+import './styles/phase11.css';
 
 import { AcousticMicDetector, type MicLiveTelemetry } from './audio/micDetector';
 import { PianoSynth } from './audio/pianoSynth';
 import { AppCloudController } from './cloud/appCloudController';
+import { PracticeExtrasSyncController } from './cloud/practiceExtrasSync';
 import { SongCatalog } from './data/songCatalog';
 import { adaptSongNotes } from './engine/difficultyAdapter';
 import { FreeModeRecorder } from './engine/freeRecorder';
@@ -157,9 +159,15 @@ class PianatorApp {
     this.phase10 = new Phase10Coordinator({
       stageShell: q('#stageShell'), catalog: this.catalog, cloud: this.cloud, hud: this.hud, timeline: this.timeline,
       overlays: this.overlays, phase8: this.phase8, phase9: this.phase9, getCurrentSong: () => this.currentSong,
-      getPlayhead: () => this.session.playhead,
+      getPlayhead: () => this.session.playhead, getDuration: () => this.session.duration,
       onSeek: (sec) => { this.session.seek(sec); this.phase8.onSeek(sec); this.timeline.update(this.session.playhead); },
+      onLoopBookmark: (label, startSec, endSec) => {
+        if (this.session.mode === 'free') this.setMode('wait');
+        this.phase3.startCustomLoop(label, startSec, endSec);
+        this.phase8.onSeek(startSec);
+      },
     });
+    new PracticeExtrasSyncController(this.cloud.sync, this.phase8.setlists, this.phase10.songNotes);
     this.overlays.profileModal.bindQuickTools({
       onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'), onToggleZoomMode: () => this.applyZoom('toggle'),
       getZoomLabel: () => this.camera.getLabel(), onToggleEarTrainer: () => this.phase4.toggleEarTrainer(),

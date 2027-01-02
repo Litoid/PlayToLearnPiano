@@ -21,6 +21,7 @@ export interface SongMasteryRecord {
   stars: 0 | 1 | 2 | 3;
   plays: number;
   lastPlayedAt: string;
+  recentAccuracies?: number[];
 }
 
 export interface NoteAccuracyStat {
@@ -214,6 +215,12 @@ function sanitizeAnalyticsData(raw: unknown): PracticeAnalyticsData {
       if (!rec || typeof rec !== 'object') continue;
       const diff: Difficulty = rec.bestDifficulty === 'easy' || rec.bestDifficulty === 'hard' ? rec.bestDifficulty : 'medium';
       const acc = Math.max(0, Math.min(100, Math.round(Number(rec.bestAccuracy) || 0)));
+      const recentAccuracies = Array.isArray(rec.recentAccuracies)
+        ? rec.recentAccuracies
+            .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+            .map((n) => Math.max(0, Math.min(100, Math.round(n))))
+            .slice(-6)
+        : undefined;
       songMastery[id] = {
         songId: typeof rec.songId === 'string' && rec.songId ? rec.songId : id,
         songTitle: typeof rec.songTitle === 'string' && rec.songTitle ? rec.songTitle.slice(0, 80) : id,
@@ -223,6 +230,7 @@ function sanitizeAnalyticsData(raw: unknown): PracticeAnalyticsData {
         stars: computeMasteryStars(acc, diff),
         plays: Math.max(1, Math.round(Number(rec.plays) || 1)),
         lastPlayedAt: typeof rec.lastPlayedAt === 'string' ? rec.lastPlayedAt : toLocalDateKey(),
+        ...(recentAccuracies && recentAccuracies.length > 0 ? { recentAccuracies } : {}),
       };
     }
   }
@@ -291,6 +299,9 @@ export class PracticeAnalyticsStore {
         : difficulty;
     const bestStars = Math.max(prev?.stars ?? 0, newStars) as 0 | 1 | 2 | 3;
 
+    const prevRecent = prev?.recentAccuracies ?? (prev ? [prev.bestAccuracy] : []);
+    const recentAccuracies = [...prevRecent, acc].slice(-6);
+
     const record: SongMasteryRecord = {
       songId,
       songTitle,
@@ -300,6 +311,7 @@ export class PracticeAnalyticsStore {
       stars: bestStars,
       plays: (prev?.plays ?? 0) + 1,
       lastPlayedAt: toLocalDateKey(),
+      recentAccuracies,
     };
     this.data.songMastery[songId] = record;
     this.saveLocal();

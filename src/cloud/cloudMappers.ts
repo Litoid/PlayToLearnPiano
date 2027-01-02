@@ -44,6 +44,8 @@ export function createDefaultProfile(user: AuthUserSummary): UserProfileData {
     earTrainerSolved: 0,
     dailyLogJson: '{}',
     badgesJson: '[]',
+    setlistJson: '{"favorites":[],"setlist":[]}',
+    songNotesJson: '{}',
     updatedAt: new Date().toISOString(),
   };
 }

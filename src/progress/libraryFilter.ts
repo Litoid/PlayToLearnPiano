@@ -28,9 +28,9 @@ export function resolveSongMastery(
 
   const bestAccuracy = Math.max(local?.bestAccuracy ?? 0, cloud?.bestAccuracy ?? 0);
   const bestScore = Math.max(local?.bestScore ?? 0, cloud?.bestScore ?? 0);
-  const cloudStars = cloud ? computeMasteryStars(cloud.bestAccuracy, cloud.difficulty) : 0;
+  const cloudStars = cloud ? computeMasteryStars(cloud.bestAccuracy, cloud.lastDifficulty) : 0;
   const stars = Math.max(local?.stars ?? 0, cloudStars) as 0 | 1 | 2 | 3;
-  const plays = Math.max(local?.plays ?? 0, cloud?.attempts ?? 0);
+  const plays = Math.max(local?.plays ?? 0, cloud?.playCount ?? 0);
 
   return {
     stars,
