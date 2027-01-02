@@ -81,6 +81,18 @@ export class BackingHandPlayer {
     return this.notes;
   }
 
+  public getActiveMidis(): Set<number> {
+    if (!this.enabled || this.notes.length === 0) return new Set();
+    return new Set(this.activeReleases.keys());
+  }
+
+  public getVisualState(): { activeMidis: Set<number>; notes: readonly SongNote[] } {
+    if (!this.enabled || this.notes.length === 0) {
+      return { activeMidis: new Set(), notes: [] };
+    }
+    return { activeMidis: new Set(this.activeReleases.keys()), notes: this.notes };
+  }
+
   public loadNotes(notes: SongNote[], synth?: BackingSynthTarget): void {
     this.releaseAll(synth);
     this.notes = [...notes].sort((a, b) => a.startTime - b.startTime || a.midi - b.midi);

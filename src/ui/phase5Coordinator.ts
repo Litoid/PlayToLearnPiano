@@ -1,10 +1,12 @@
 // made by alienGraphs | Phase 5/6 coordinator for Metronome, Count-In, Tone/Reverb popover, Sustain, and Practice Analytics
 import { MetronomeEngine } from '../audio/metronomeEngine';
 import { VOICE_PRESETS, type PianoSynth, type PianoVoicePreset } from '../audio/pianoSynth';
+import type { TempoRampSnapshot } from '../coach/tempoRampTrainer';
 import { PracticeAnalyticsStore, type ProgressBackupExtras } from '../progress/practiceAnalytics';
 import { toLocalDateKey, type PracticeProgressStore } from '../progress/practiceProgress';
 import type { Difficulty, SessionStats, SongTrack } from '../types/piano';
 import type { AppOverlays } from './appOverlays';
+import { renderTempoRampPopoverBlock } from './tempoRampPopoverBlock';
 import type { TopHud } from './topHud';
 
 // ===== DEPENDENCIES =====
@@ -30,6 +32,8 @@ export class Phase5Coordinator {
   private pulseTimer: number | null = null;
   private getBackupExtras: (() => ProgressBackupExtras) | null = null;
   private onBackupExtrasRestored: ((extras: ProgressBackupExtras) => void) | null = null;
+  private getTempoRamp: (() => TempoRampSnapshot) | null = null;
+  private onToggleTempoRamp: (() => void) | null = null;
 
   constructor(deps: Phase5Deps) {
     this.deps = deps;
@@ -72,6 +76,16 @@ export class Phase5Coordinator {
   ): void {
     this.getBackupExtras = getExtras;
     this.onBackupExtrasRestored = onRestored;
+  }
+
+  public bindTempoRampProvider(getSnapshot: () => TempoRampSnapshot, onToggle: () => void): void {
+    this.getTempoRamp = getSnapshot;
+    this.onToggleTempoRamp = onToggle;
+    if (!this.popover.classList.contains('hidden')) this.renderPopover();
+  }
+
+  public refreshPopover(): void {
+    if (!this.popover.classList.contains('hidden')) this.renderPopover();
   }
 
   // ===== ANALYTICS & BACKUP HELPERS =====
@@ -237,6 +251,7 @@ export class Phase5Coordinator {
           ${snap.countInEnabled ? 'ON' : 'OFF'}
         </button>
       </div>
+      ${renderTempoRampPopoverBlock(this.getTempoRamp?.() ?? null)}
       <div class="metro-voice-block">
         <div class="metro-label">
           <span>Acoustic Piano Voice</span>
@@ -291,6 +306,11 @@ export class Phase5Coordinator {
 
     this.popover.querySelector('[data-metro-act="toggle-countin"]')?.addEventListener('click', () => {
       this.metronome.setCountInEnabled(!this.metronome.isCountInEnabled());
+      this.renderPopover();
+    });
+
+    this.popover.querySelector('[data-metro-act="toggle-ramp"]')?.addEventListener('click', () => {
+      this.onToggleTempoRamp?.();
       this.renderPopover();
     });
 

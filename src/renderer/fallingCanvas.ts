@@ -19,6 +19,8 @@ export interface CanvasRenderFrame {
   maxMidi: number;
   activeInputMidis: Set<number>;
   wrongMidis: Set<number>;
+  backingActiveMidis?: Set<number>;
+  backingNotes?: readonly SongNote[];
   freeTrails: Array<{ midi: number; startMs: number; endMs?: number }>;
   nowMs: number;
 }
@@ -105,6 +107,9 @@ export class FallingPianoCanvas {
     if (frame.mode === 'free') {
       this.drawFreeTrails(ctx, frame.freeTrails, frame.nowMs);
     } else {
+      if (frame.backingNotes && frame.backingNotes.length > 0) {
+        this.drawBackingGhostBars(ctx, frame.backingNotes, frame.playhead, frame.nowMs);
+      }
       this.drawFallingNotes(ctx, frame);
     }
 
@@ -117,7 +122,9 @@ export class FallingPianoCanvas {
       this.keyHeight,
       frame.noteStates,
       frame.activeInputMidis,
-      frame.wrongMidis
+      frame.wrongMidis,
+      frame.backingActiveMidis,
+      frame.nowMs
     );
   }
 
@@ -149,6 +156,49 @@ export class FallingPianoCanvas {
         ctx.textAlign = 'center';
         ctx.fillText('C4 SPLIT', k.x, 14);
       }
+      ctx.restore();
+    }
+  }
+
+  private drawBackingGhostBars(
+    ctx: CanvasRenderingContext2D,
+    backingNotes: readonly SongNote[],
+    playhead: number,
+    nowMs: number
+  ): void {
+    const pxPerSec = this.hitLineY / this.lookaheadSec;
+    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.011);
+
+    for (const note of backingNotes) {
+      const key = this.keyByMidi.get(note.midi);
+      if (!key) continue;
+
+      const timeUntilHit = note.startTime - playhead;
+      const barBottomY = this.hitLineY - timeUntilHit * pxPerSec;
+      const barHeight = Math.max(18, note.duration * pxPerSec);
+      const barTopY = barBottomY - barHeight;
+      if (barBottomY < -10 || barTopY > this.hitLineY + 6) continue;
+
+      const pad = key.isBlack ? 2 : 3;
+      const bx = key.x + pad;
+      const bw = Math.max(5, key.width - pad * 2);
+      const clippedTop = Math.max(-4, barTopY);
+      const clippedBottom = Math.min(this.hitLineY, barBottomY);
+      const drawH = clippedBottom - clippedTop;
+      if (drawH <= 2) continue;
+
+      const isSounding = timeUntilHit <= 0.02 && note.startTime + note.duration >= playhead;
+      ctx.save();
+      const ghostGrad = ctx.createLinearGradient(bx, clippedTop, bx, clippedBottom);
+      ghostGrad.addColorStop(0, isSounding ? 'rgba(45, 212, 191, 0.28)' : 'rgba(16, 185, 129, 0.14)');
+      ghostGrad.addColorStop(1, isSounding ? `rgba(34, 211, 238, ${(0.3 + pulse * 0.14).toFixed(2)})` : 'rgba(20, 184, 166, 0.22)');
+      traceRoundRect(ctx, bx, clippedTop, bw, drawH, 5);
+      ctx.fillStyle = ghostGrad;
+      ctx.fill();
+      ctx.lineWidth = isSounding ? 1.4 : 1;
+      ctx.setLineDash(isSounding ? [] : [4, 3]);
+      ctx.strokeStyle = isSounding ? 'rgba(94, 234, 212, 0.68)' : 'rgba(45, 212, 191, 0.36)';
+      ctx.stroke();
       ctx.restore();
     }
   }

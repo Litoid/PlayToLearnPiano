@@ -38,6 +38,7 @@ export class Phase8Coordinator {
   private currentHand: HandFilter = 'both';
   private setlistPillEl: HTMLElement;
   private setlistPromptEl: HTMLElement;
+  private onShareCard: ((contextLabel?: string) => void) | null = null;
 
   constructor(deps: Phase8Deps) {
     this.deps = deps;
@@ -57,6 +58,15 @@ export class Phase8Coordinator {
     this.bindLibrarySetlist();
     this.bindWarmupAndProfile();
     this.bindBackupSync();
+  }
+
+  public bindShareCardHandler(handler: (contextLabel?: string) => void): void {
+    this.onShareCard = handler;
+  }
+
+  public getBackingVisualState(): { activeMidis: Set<number>; notes: readonly import('../types/piano').SongNote[] } {
+    if (this.currentHand === 'both') return { activeMidis: new Set(), notes: [] };
+    return this.backing.getVisualState();
   }
 
   // ===== BACKING-HAND AUTO-ACCOMPANIMENT =====
@@ -165,10 +175,14 @@ export class Phase8Coordinator {
         <div class="setlist-prompt-sub">Final song ${accuracy}% Acc — great session consistency!</div>
       </div>
       <div class="setlist-prompt-actions">
+        <button class="pill-btn primary sm elastic" data-sl-act="share">📋 Share Card</button>
         <button class="pill-btn accent sm elastic" data-sl-act="replay">Replay Setlist</button>
         <button class="icon-btn sm elastic" data-sl-act="dismiss" aria-label="Dismiss">✕</button>
       </div>
     `;
+    this.setlistPromptEl.querySelector('[data-sl-act="share"]')?.addEventListener('click', () => {
+      this.onShareCard?.(`Completed ${total}/${total} Setlist (${accuracy}% final acc)`);
+    });
     this.setlistPromptEl.querySelector('[data-sl-act="replay"]')?.addEventListener('click', () => {
       this.hideSetlistPrompt();
       this.startSetlist();
