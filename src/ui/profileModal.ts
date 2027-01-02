@@ -42,6 +42,7 @@ export class ProfileModal {
   private onNextStepAction: ((kind: string, songId?: string) => void) | null = null;
   private onSharePracticeCard: (() => void) | null = null;
   private onExportSetlistRecordings: (() => void) | null = null;
+  private onImportSetlistRecordings: ((rawJson: string) => void) | null = null;
   private quickTools: SettingsQuickTools | null = null;
 
   constructor(
@@ -84,6 +85,10 @@ export class ProfileModal {
   public bindShareHandlers(handlers: { onSharePracticeCard: () => void; onExportSetlistRecordings: () => void }): void {
     this.onSharePracticeCard = handlers.onSharePracticeCard;
     this.onExportSetlistRecordings = handlers.onExportSetlistRecordings;
+  }
+
+  public bindSetlistImportHandler(handler: (rawJson: string) => void): void {
+    this.onImportSetlistRecordings = handler;
   }
 
   public updateWarmupMastery(summary: WarmupMasterySummary): void {
@@ -234,6 +239,14 @@ export class ProfileModal {
     this.overlay.querySelector('[data-act="export-backup"]')?.addEventListener('click', () => this.onExportBackup?.());
     this.overlay.querySelector('[data-act="share-practice-card"]')?.addEventListener('click', () => this.onSharePracticeCard?.());
     this.overlay.querySelector('[data-act="export-setlist-json"]')?.addEventListener('click', () => this.onExportSetlistRecordings?.());
+    const setlistInput = this.overlay.querySelector('#setlistImportFileInput') as HTMLInputElement | null;
+    this.overlay.querySelector('[data-act="import-setlist-json"]')?.addEventListener('click', () => setlistInput?.click());
+    setlistInput?.addEventListener('change', () => {
+      const file = setlistInput.files?.[0];
+      if (!file) return;
+      void file.text().then((txt) => this.onImportSetlistRecordings?.(txt));
+      setlistInput.value = '';
+    });
     const fileInput = this.overlay.querySelector('#backupFileInput') as HTMLInputElement | null;
     this.overlay.querySelector('[data-act="import-backup"]')?.addEventListener('click', () => fileInput?.click());
     fileInput?.addEventListener('change', () => {

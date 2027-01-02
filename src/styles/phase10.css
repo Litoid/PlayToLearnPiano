@@ -1,0 +1,321 @@
+/* made by alienGraphs | Phase 10 styles for Stage Tempo-Ramp Mini-Pill, Timeline Bookmark Pins, and Per-Song Practice Notes Popover */
+
+/* ===== STAGE TEMPO-RAMP MINI-PILL (TOP-LEFT) ===== */
+.tempo-ramp-mini-pill {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 18, 34, 0.88);
+  border: 1px solid rgba(45, 212, 191, 0.62);
+  color: #f0fdfa;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.tempo-ramp-mini-pill.conquered {
+  border-color: rgba(52, 211, 153, 0.88);
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(11, 18, 34, 0.9));
+  color: #d1fae5;
+}
+
+.ramp-pill-ic {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ramp-pill-txt {
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ramp-pill-act {
+  border: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.22);
+  color: #ccfbf1;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ramp-pill-act.off {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}
+
+/* ===== TIMELINE BOOKMARK PINS & NOTES BUTTON ===== */
+.timeline-bookmarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.timeline-bookmark-pin {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.timeline-bookmark-pin::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.85);
+}
+
+.timeline-bookmark-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #fbbf24;
+  border: 1px solid #090e1a;
+}
+
+.timeline-notes-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: #0a0f1d;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.timeline-notes-btn.has-items {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.timeline-notes-btn.active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+}
+
+.tn-badge {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fbbf24;
+  line-height: 1;
+}
+
+/* ===== PER-SONG PRACTICE NOTES & BOOKMARKS POPOVER ===== */
+.song-notes-popover {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 28;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(11, 18, 34, 0.96);
+  border: 1.5px solid rgba(251, 191, 36, 0.52);
+  box-shadow: 0 16px 38px rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sn-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sn-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.sn-song-name {
+  font-size: 13px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sn-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sn-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 52px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sn-textarea:focus,
+.sn-bm-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.sn-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: -4px;
+}
+
+.sn-bm-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sn-bm-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 12px;
+}
+
+.sn-bm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.sn-empty {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.4;
+  padding: 4px 2px;
+}
+
+.sn-bm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sn-bm-jump {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(30, 41, 59, 0.82);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sn-bm-time {
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.sn-bm-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sn-bm-del {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .tempo-ramp-mini-pill {
+    top: 8px;
+    left: 8px;
+    padding: 3px 7px 3px 8px;
+    font-size: 10.5px;
+  }
+  .song-notes-popover {
+    top: 6px;
+    right: 6px;
+    width: calc(100vw - 12px);
+    padding: 10px;
+  }
+}

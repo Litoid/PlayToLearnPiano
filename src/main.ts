@@ -28,6 +28,7 @@ import { Phase5Coordinator } from './ui/phase5Coordinator';
 import { Phase7Coordinator } from './ui/phase7Coordinator';
 import { Phase8Coordinator } from './ui/phase8Coordinator';
 import { Phase9Coordinator } from './ui/phase9Coordinator';
+import { Phase10Coordinator } from './ui/phase10Coordinator';
 import { TimelineBar } from './ui/timelineBar';
 import { TopHud } from './ui/topHud';
 import { enterFullscreenLandscape, KeyboardCamera, toggleFullscreenLandscape } from './ui/viewportCamera';
@@ -52,6 +53,7 @@ class PianatorApp {
   private phase7: Phase7Coordinator;
   private phase8: Phase8Coordinator;
   private phase9: Phase9Coordinator;
+  private phase10: Phase10Coordinator;
   private overlays: AppOverlays;
   private playShell: HTMLElement;
   private currentSong: SongTrack;
@@ -152,6 +154,12 @@ class PianatorApp {
       phase4: this.phase4, phase5: this.phase5, phase8: this.phase8, getCurrentSong: () => this.currentSong,
       getSpeed: () => this.session.speed, onSetSpeed: (s) => this.setSpeed(s), onReplaySong: () => this.restartSong(),
     });
+    this.phase10 = new Phase10Coordinator({
+      stageShell: q('#stageShell'), catalog: this.catalog, cloud: this.cloud, hud: this.hud, timeline: this.timeline,
+      overlays: this.overlays, phase8: this.phase8, phase9: this.phase9, getCurrentSong: () => this.currentSong,
+      getPlayhead: () => this.session.playhead,
+      onSeek: (sec) => { this.session.seek(sec); this.phase8.onSeek(sec); this.timeline.update(this.session.playhead); },
+    });
     this.overlays.profileModal.bindQuickTools({
       onZoomIn: () => this.applyZoom('in'), onZoomOut: () => this.applyZoom('out'), onToggleZoomMode: () => this.applyZoom('toggle'),
       getZoomLabel: () => this.camera.getLabel(), onToggleEarTrainer: () => this.phase4.toggleEarTrainer(),
@@ -206,7 +214,8 @@ class PianatorApp {
     this.hud.updateStats(this.session.stats);
     this.timeline.configure(this.session.duration, song.sections, this.adaptedNotes);
     this.phase3.onSongLoaded(song, this.adaptedNotes, this.session.duration);
-    this.phase5.onTempoChanged(); this.phase8.onSongLoaded(song, this.difficulty, this.handFilter); this.phase9.onSongLoaded(song);
+    this.phase5.onTempoChanged(); this.phase8.onSongLoaded(song, this.difficulty, this.handFilter);
+    this.phase9.onSongLoaded(song); this.phase10.onSongLoaded(song);
     this.canvasView.clearEffects();
   }
   private applyZoom(kind: 'in' | 'out' | 'toggle'): void {

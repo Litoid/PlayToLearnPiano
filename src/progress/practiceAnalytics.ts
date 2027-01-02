@@ -8,6 +8,7 @@ import {
   type PracticeProgressStore,
 } from './practiceProgress';
 import { sanitizeSetlistData, type PracticeSetlistData } from './practiceSetlist';
+import { sanitizeSongNotesMap, type SongPracticeNotesMap } from './songNotesStore';
 import { sanitizeWarmupStatsData, type WarmupStatsData } from './warmupStats';
 
 // ===== TYPES =====
@@ -59,6 +60,7 @@ export interface PracticeAnalyticsData {
 export interface ProgressBackupExtras {
   setlist?: PracticeSetlistData;
   warmup?: WarmupStatsData;
+  songNotes?: SongPracticeNotesMap;
 }
 
 export interface ProgressBackupEnvelope {
@@ -69,6 +71,7 @@ export interface ProgressBackupEnvelope {
   analytics: PracticeAnalyticsData;
   setlist?: PracticeSetlistData;
   warmup?: WarmupStatsData;
+  songNotes?: SongPracticeNotesMap;
 }
 
 const ANALYTICS_STORAGE_KEY = 'pianator_practice_analytics_v1';
@@ -154,6 +157,7 @@ export function buildBackupJson(
     analytics,
     ...(extras?.setlist ? { setlist: sanitizeSetlistData(extras.setlist) } : {}),
     ...(extras?.warmup ? { warmup: sanitizeWarmupStatsData(extras.warmup) } : {}),
+    ...(extras?.songNotes ? { songNotes: sanitizeSongNotesMap(extras.songNotes) } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -194,6 +198,7 @@ export function parseAndValidateBackupJson(
   const extras: ProgressBackupExtras = {
     ...(env.setlist ? { setlist: sanitizeSetlistData(env.setlist) } : {}),
     ...(env.warmup ? { warmup: sanitizeWarmupStatsData(env.warmup) } : {}),
+    ...(env.songNotes ? { songNotes: sanitizeSongNotesMap(env.songNotes) } : {}),
   };
   return { ok: true, progress, analytics, extras };
 }

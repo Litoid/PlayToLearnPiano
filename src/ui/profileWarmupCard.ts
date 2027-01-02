@@ -65,6 +65,8 @@ export function renderWarmupMasteryCard(summary: WarmupMasterySummary | null): s
         <div class="wm-share-actions">
           <button class="pill-btn sm primary elastic" data-act="share-practice-card">📋 Copy / Share Practice Card</button>
           <button class="pill-btn sm elastic" data-act="export-setlist-json">⬇ Setlists &amp; Recordings JSON</button>
+          <button class="pill-btn sm accent elastic" data-act="import-setlist-json">⬆ Import Setlists &amp; Recordings</button>
+          <input type="file" accept=".json,application/json" class="hidden" id="setlistImportFileInput" />
         </div>
       </div>
     </section>

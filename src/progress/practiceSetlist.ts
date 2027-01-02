@@ -234,6 +234,28 @@ export class PracticeSetlistStore {
     this.emit();
   }
 
+  public mergeFromImport(incoming: PracticeSetlistData): { addedFavorites: number; setlistCount: number } {
+    const cleanInc = sanitizeSetlistData(incoming);
+    const favSet = new Set(this.data.favorites);
+    let addedFavorites = 0;
+    for (const id of cleanInc.favorites) {
+      if (!favSet.has(id) && favSet.size < 200) {
+        favSet.add(id);
+        addedFavorites++;
+      }
+    }
+    const ordered = cleanInc.setlist.length > 0 ? [...cleanInc.setlist, ...this.data.setlist] : [...this.data.setlist];
+    const nextQueue: string[] = [];
+    for (const id of ordered) {
+      if (nextQueue.length >= SETLIST_MAX_SONGS) break;
+      if (!nextQueue.includes(id)) nextQueue.push(id);
+    }
+    this.data = { favorites: [...favSet], setlist: nextQueue };
+    this.saveLocal();
+    this.emit();
+    return { addedFavorites, setlistCount: nextQueue.length };
+  }
+
   private emit(): void {
     const snap = this.getData();
     const run = this.getActiveRun();
